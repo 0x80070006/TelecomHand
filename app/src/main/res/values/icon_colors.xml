@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teintes Handle proposées pour l'icône de l'app (réglage Apparence). -->
+<resources>
+    <color name="icon_bg_violet">#7C4DFF</color>
+    <color name="icon_bg_ink">#121620</color>
+    <color name="icon_bg_amber">#F5B23D</color>
+    <color name="icon_bg_emerald">#0B8A5F</color>
+    <color name="icon_bg_coral">#D23A26</color>
+    <color name="icon_bg_raspberry">#D6246E</color>
+    <color name="icon_bg_cobalt">#3355FF</color>
+</resources>

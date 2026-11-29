@@ -347,7 +347,7 @@ internal fun DeviceHeader(
                             else -> "Connecté"
                         },
                         color = when {
-                            state == ConnectionState.CONNECTED && badge != null -> Raspberry
+                            state == ConnectionState.CONNECTED && badge != null -> Lagoon
                             state == ConnectionState.CONNECTED -> ActionGreen
                             else -> TextSecondary
                         },
@@ -360,7 +360,7 @@ internal fun DeviceHeader(
                     DropdownMenuItem(
                         text = { Text(device.name, color = TextPrimary) },
                         leadingIcon = { Image(painterResource(osLogo(device.os)), null, Modifier.size(20.dp)) },
-                        trailingIcon = { if (device.id == selected?.id) Icon(Icons.Rounded.Check, null, tint = Raspberry, modifier = Modifier.size(18.dp)) },
+                        trailingIcon = { if (device.id == selected?.id) Icon(Icons.Rounded.Check, null, tint = Lagoon, modifier = Modifier.size(18.dp)) },
                         onClick = { expanded = false; onSelect(device) }
                     )
                 }
@@ -765,7 +765,7 @@ internal fun SectionLabel(label: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun Key(
     label: String, enabled: Boolean, modifier: Modifier = Modifier, active: Boolean = false, icon: ImageVector? = null,
-    accent: Color = Raspberry, onClick: () -> Unit
+    accent: Color = Lagoon, onClick: () -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -913,18 +913,18 @@ internal fun ColumnScope.KeyboardScreen(enabled: Boolean, connection: RemoteConn
 
 @Composable
 internal fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Raspberry,
+    focusedBorderColor = Lagoon,
     unfocusedBorderColor = Hairline,
     disabledBorderColor = Hairline,
     focusedContainerColor = Surface1,
     unfocusedContainerColor = Surface1,
     disabledContainerColor = Surface1,
-    cursorColor = Raspberry,
-    focusedLabelColor = Raspberry,
+    cursorColor = Lagoon,
+    focusedLabelColor = Lagoon,
     unfocusedLabelColor = TextSecondary,
     focusedTextColor = TextPrimary,
     unfocusedTextColor = TextPrimary,
-    focusedLeadingIconColor = Raspberry
+    focusedLeadingIconColor = Lagoon
 )
 
 @Composable
@@ -1145,7 +1145,7 @@ private fun ColumnScope.DevicesScreen(devices: List<RemoteDevice>, selectedId: S
             } else {
                 Row(
                     Modifier.fillMaxWidth().clip(CardShape).background(Surface1)
-                        .then(if (device.id == selectedId) Modifier.border(1.dp, Raspberry.copy(alpha = .45f), CardShape) else Modifier)
+                        .then(if (device.id == selectedId) Modifier.border(1.dp, Lagoon.copy(alpha = .45f), CardShape) else Modifier)
                         .clickable { editing = device; adding = false }.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1172,13 +1172,15 @@ private fun ColumnScope.DevicesScreen(devices: List<RemoteDevice>, selectedId: S
         } else if (editing == null) {
             Button(
                 onClick = { adding = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = KeyShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Raspberry, contentColor = Color.White)
+                colors = ButtonDefaults.buttonColors(containerColor = Lagoon, contentColor = Ink)
             ) {
                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Ajouter un appareil", fontWeight = FontWeight.SemiBold)
             }
         }
+        Spacer(Modifier.height(8.dp))
+        AppIconPicker()
     }
     confirmDelete?.let { device ->
         AlertDialog(
@@ -1239,7 +1241,7 @@ private fun DeviceForm(initial: RemoteDevice?, submitLabel: String, onCancel: ((
                     onSubmit(base.copy(name = name.trim(), host = host.trim(), port = port.toIntOrNull() ?: 45870, token = token, os = os))
                 },
                 enabled = valid, modifier = Modifier.weight(1f).height(48.dp), shape = KeyShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Raspberry, contentColor = Color.White, disabledContainerColor = Surface2, disabledContentColor = TextMuted)
+                colors = ButtonDefaults.buttonColors(containerColor = Lagoon, contentColor = Ink, disabledContainerColor = Surface2, disabledContentColor = TextMuted)
             ) { Text(submitLabel, fontWeight = FontWeight.SemiBold) }
         }
     }
@@ -1248,8 +1250,8 @@ private fun DeviceForm(initial: RemoteDevice?, submitLabel: String, onCancel: ((
 @Composable
 private fun OsChoice(label: String, @DrawableRes logo: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(48.dp).clip(KeyShape).background(if (selected) Raspberry.copy(alpha = .16f) else Surface2)
-            .then(if (selected) Modifier.border(1.dp, Raspberry.copy(alpha = .55f), KeyShape) else Modifier)
+        modifier.height(48.dp).clip(KeyShape).background(if (selected) Lagoon.copy(alpha = .16f) else Surface2)
+            .then(if (selected) Modifier.border(1.dp, Lagoon.copy(alpha = .55f), KeyShape) else Modifier)
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
     ) {

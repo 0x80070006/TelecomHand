@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Télécommande TelecomHand (charte Handle), centrée dans la zone sûre de 66 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.6" android:scaleY="0.6" android:translateX="15.6" android:translateY="15.6">
+        <path android:fillColor="#0B0E14" android:fillType="evenOdd" android:pathData="M58,22 h12 a14,14 0 0 1 14,14 v56 a14,14 0 0 1 -14,14 h-12 a14,14 0 0 1 -14,-14 v-56 a14,14 0 0 1 14,-14 Z M53,50 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M51.5,78 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z M67.5,78 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z M51.5,92 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z M67.5,92 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z"/>
+    </group>
+</vector>

@@ -16,3 +16,7 @@ client/**/config.json
 client/**/__pycache__/
 client/**/dist/
 client/**/build/
+
+# Signature de release (jamais versionnée)
+keystore.properties
+*.jks
