@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="TelecomHand">
+  <rect width="1280" height="320" fill="#0B0E14"/>
+  <path d="M0 80H1280M0 160H1280M0 240H1280M320 0V320M640 0V320M960 0V320" stroke="#1B2130" stroke-width="1"/>
+  <g transform="translate(96 96)">
+    <rect width="128" height="128" rx="32" fill="#22D3EE"/>
+    <rect x="44" y="22" width="40" height="84" rx="14" fill="#0B0E14"/><circle cx="64" cy="50" r="11" fill="#22D3EE"/><circle cx="56" cy="78" r="4.5" fill="#22D3EE"/><circle cx="72" cy="78" r="4.5" fill="#22D3EE"/><circle cx="56" cy="92" r="4.5" fill="#22D3EE"/><circle cx="72" cy="92" r="4.5" fill="#22D3EE"/>
+  </g>
+  <text x="272" y="168" fill="#E6E9EF" font-family="Space Grotesk, Segoe UI, Helvetica, Arial, sans-serif" font-size="76" font-weight="700">TelecomHand</text>
+  <text x="276" y="214" fill="#A0A8B8" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="26">Votre téléphone Android devient la télécommande de vos machines</text>
+  <text x="1184" y="280" fill="#5B6478" font-family="JetBrains Mono, Consolas, Menlo, monospace" font-size="18" text-anchor="end">0x80070006</text>
+</svg>

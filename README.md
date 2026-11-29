@@ -1,12 +1,26 @@
 <p align="center">
-  <img src="docs/images/telecomhand-logo.png" alt="Logo TelecomHand" width="120">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner-light.svg" alt="TelecomHand" width="100%">
+  </picture>
 </p>
 
-<h1 align="center">TelecomHand</h1>
+<p align="center">
+  <b>Pilotez votre PC Windows, votre machine Linux ou votre TV RaspyTV depuis votre téléphone Android.</b><br>
+  Pavé tactile · clavier · télécommande TV · manette PS4 · réseau privé ou Tailscale
+</p>
 
 <p align="center">
-  Votre téléphone Android devient la télécommande de votre PC Windows, de votre machine Linux<br>
-  ou de votre TV maison <b>RaspyTV</b> sur Raspberry Pi.
+  <a href="https://github.com/0x80070006/TelecomHand/releases/latest"><img alt="version" src="https://img.shields.io/github/v/release/0x80070006/TelecomHand?style=flat-square&label=version&color=22D3EE&labelColor=1B2130"></a>
+  <img alt="Android · Windows · Linux · Raspberry Pi" src="https://img.shields.io/badge/Android%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Pi-1B2130?style=flat-square">
+  <img alt="licence MIT" src="https://img.shields.io/badge/licence-MIT-1B2130?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#télécharger">Télécharger</a> ·
+  <a href="#ajouter-un-appareil">Ajouter un appareil</a> ·
+  <a href="#installer-lagent">Installer l'agent</a> ·
+  <a href="#sécurité-et-confidentialité">Sécurité</a>
 </p>
 
 <p align="center">
@@ -14,6 +28,17 @@
   <img src="docs/images/v1.10/raspytv-apps.png" alt="Applications et jeux" width="250">
   <img src="docs/images/v1.10/home-windows.png" alt="Pavé tactile" width="250">
 </p>
+
+## Fonctionnalités
+
+| | |
+|---|---|
+| **Pavé tactile et clavier** | Pointeur, clics, glisser-déposer, défilement à deux doigts, saisie de texte et touches spéciales. |
+| **Télécommande RaspyTV** | Croix directionnelle, lecture en cours, volume, sortie audio et casques Bluetooth, alimentation du Pi. |
+| **Applications et jeux** | Lance les applications de RaspyTV et les jeux Moonlight de votre PC, avec leurs jaquettes. |
+| **Aperçu de l'écran** | L'écran distant en direct sur le téléphone. |
+| **Raccourcis Windows** | Démarrer, verrouillage, changement de fenêtre, capture, copier/coller. Sortie audio sur Linux. |
+| **Manette PS4** | Une DualShock 4 jumelée au Pi pilote RaspyTV, puis redevient une manette pendant un jeu Moonlight. |
 
 ## Télécharger
 
@@ -38,9 +63,11 @@ Le téléphone et la machine doivent être sur le même réseau privé : votre W
 
 L'application s'adapte à la machine : si l'agent tourne sur un Raspberry Pi équipé de RaspyTV, elle bascule d'elle-même en **mode RaspyTV**. Sinon, elle affiche le **mode classique**, pavé tactile et clavier.
 
----
+## Les deux modes
 
-## Mode RaspyTV
+<details>
+<summary><b>Mode RaspyTV</b> : télécommande, lecture, volume, audio, applications, alimentation</summary>
+
 
 RaspyTV est une interface de TV maison pour Raspberry Pi (applications vidéo, musique, photos, jeux en streaming). Dès que l'application s'y connecte, elle affiche une vraie télécommande. Aucun réglage n'est nécessaire.
 
@@ -48,7 +75,7 @@ RaspyTV est une interface de TV maison pour Raspberry Pi (applications vidéo, m
   <img src="docs/images/v1.10/raspytv-remote.png" alt="Télécommande RaspyTV" width="300">
 </p>
 
-### La télécommande
+#### La télécommande
 
 - **Croix directionnelle et OK** : on se déplace de tuile en tuile comme avec une télécommande de TV. Maintenez une direction pour faire défiler une longue liste sans tapoter. Chaque appui vibre légèrement.
 - **Retour** et **Accueil** : les deux boutons du haut.
@@ -59,15 +86,15 @@ RaspyTV est une interface de TV maison pour Raspberry Pi (applications vidéo, m
 
 En haut, la pastille indique la batterie de la manette DualShock 4 connectée au Pi. Le bouton ⏻ ouvre l'alimentation.
 
-### Lecture en cours
+#### Lecture en cours
 
 Quand une vidéo ou une musique joue, une carte apparaît en haut avec la jaquette, le titre et l'application. La barre se glisse pour avancer ou reculer ; précédent, lecture/pause et suivant agissent directement dans RaspyTV. La couleur de la carte reprend celle de l'application.
 
-### Volume
+#### Volume
 
 La jauge centrale se **glisse** pour régler le volume d'un geste ; **− / +** le changent par crans de 5 %. Un toucher sur la jauge coupe le son. Le réglage passe par RaspyTV : l'indicateur de volume s'affiche aussi sur la TV. Le gros bouton rose met en pause ou relance ce qui joue.
 
-### Sortie audio et casque Bluetooth
+#### Sortie audio et casque Bluetooth
 
 <p align="center">
   <img src="docs/images/v1.10/raspytv-audio.png" alt="Choix de la sortie audio" width="300">
@@ -75,7 +102,7 @@ La jauge centrale se **glisse** pour régler le volume d'un geste ; **− / +** 
 
 Le bouton de son (ici « TV ») ouvre la liste des sorties : téléviseur en HDMI, prise jack du Pi, casque USB… La sortie active est cochée. Les casques Bluetooth déjà jumelés au Pi apparaissent en dessous : **Se connecter** les relie et y bascule le son.
 
-### Applications et jeux
+#### Applications et jeux
 
 <p align="center">
   <img src="docs/images/v1.10/raspytv-apps.png" alt="Applications et jeux Moonlight" width="300">
@@ -83,7 +110,7 @@ Le bouton de son (ici « TV ») ouvre la liste des sorties : téléviseur en HDM
 
 Plus bas, les applications de RaspyTV, à leurs couleurs ; celle qui est ouverte est entourée. Un toucher l'ouvre sur la TV. En dessous, les jeux de votre PC disponibles en streaming via **Moonlight**, avec leur jaquette.
 
-### Alimentation
+#### Alimentation
 
 <p align="center">
   <img src="docs/images/v1.10/raspytv-power.png" alt="Redémarrer ou éteindre le Pi" width="300">
@@ -91,7 +118,7 @@ Plus bas, les applications de RaspyTV, à leurs couleurs ; celle qui est ouverte
 
 Redémarrer ou éteindre le Raspberry Pi se fait **en deux temps** : on choisit, puis on confirme. Un toucher égaré n'éteint rien. Après un redémarrage, la télécommande se reconnecte seule.
 
-### Souris et clavier
+#### Souris et clavier
 
 <p align="center">
   <img src="docs/images/v1.10/raspytv-mouse.png" alt="Onglet Souris" width="250">
@@ -100,9 +127,11 @@ Redémarrer ou éteindre le Raspberry Pi se fait **en deux temps** : on choisit,
 
 Les onglets du bas donnent accès au **pavé tactile** (pour un site web qui ne se pilote pas à la croix) et au **clavier** (recherche, identifiants, touches spéciales).
 
----
+</details>
 
-## Mode classique (Windows, Linux)
+<details>
+<summary><b>Mode classique</b> (Windows, Linux) : pavé tactile, Plus, raccourcis</summary>
+
 
 <p align="center">
   <img src="docs/images/v1.10/home-windows.png" alt="Pavé tactile" width="250">
@@ -110,7 +139,7 @@ Les onglets du bas donnent accès au **pavé tactile** (pour un site web qui ne 
   <img src="docs/images/v1.10/shortcuts-windows.png" alt="Raccourcis Windows" width="250">
 </p>
 
-### Pavé tactile
+#### Pavé tactile
 
 | Geste | Effet |
 | --- | --- |
@@ -122,7 +151,7 @@ Les onglets du bas donnent accès au **pavé tactile** (pour un site web qui ne 
 
 Les boutons du bas : clic gauche, clic droit, clavier et **Plus**.
 
-### Plus
+#### Plus
 
 Volume, lecture en cours (précédent, pause, suivant), lanceur d'applications, et l'accès à :
 
@@ -133,7 +162,7 @@ Volume, lecture en cours (précédent, pause, suivant), lanceur d'applications, 
   <img src="docs/images/v1.10/screen-preview.png" alt="Aperçu de l'écran distant" width="250">
 </p>
 
----
+</details>
 
 ## Ajouter un appareil
 
@@ -220,6 +249,12 @@ L'application envoie des lignes JSON sur le port TCP `45870`, chacune avec le co
 | `/tv-art`, `/app-icon`, `/game-image` | Jaquette, icônes, jaquettes de jeux |
 
 </details>
+
+## Signaler un problème
+
+Ouvrez une [issue](https://github.com/0x80070006/TelecomHand/issues) avec la version de
+l'application, la version de l'agent, le système piloté (Windows, Linux, Raspberry Pi) et le
+type de réseau (Wi-Fi local ou Tailscale). Ne collez jamais votre code d'accès.
 
 ## Licence
 
