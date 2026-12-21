@@ -6,6 +6,7 @@ import asyncio
 import csv
 import hmac
 import io
+import ipaddress
 import json
 import logging
 import mimetypes
@@ -31,7 +32,12 @@ except ImportError:
 
 LOG = logging.getLogger("telecomhand")
 KEYS = {"enter", "escape", "backspace", "tab", "space", "delete", "up", "down", "left", "right", "home", "end", "pageup", "pagedown", "capslock", *(f"f{i}" for i in range(1, 13))}
-PROTOCOL_VERSION = 5
+PROTOCOL_VERSION = 6
+# Protocole 6 : pong en réponse au ping (si le client le demande), code d'accès en en-tête HTTP.
+TOKEN_HEADER = "X-TelecomHand-Token"
+DEFAULT_ALLOWED_NETWORKS = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+                            "169.254.0.0/16", "100.64.0.0/10", "::1/128", "fc00::/7", "fe80::/10"]
+MAX_CONNECTIONS = 32
 
 # Télécommande RaspyTV (protocole 5) : les mêmes commandes que la manette.
 TV_ACTIONS = {"home", "back", "settings", "nav-peek", "panel", "play-pause", "context"}
@@ -526,14 +532,47 @@ def create_backend():
     return PyAutoGuiBackend()
 
 
+class FailureTracker:
+    """Délai croissant après chaque code faux, par adresse : deviner le code devient impraticable."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.failures: dict[str, tuple[int, float]] = {}
+
+    def penalty(self, address: str) -> None:
+        with self.lock:
+            count, _ = self.failures.get(address, (0, 0.0))
+            count += 1
+            self.failures[address] = (count, time.monotonic())
+            if len(self.failures) > 1024:
+                self.failures.pop(next(iter(self.failures)))
+        time.sleep(min(2 ** count, 30))
+
+    def success(self, address: str) -> None:
+        with self.lock:
+            self.failures.pop(address, None)
+
+
 class State:
-    def __init__(self, token: str, backend):
+    def __init__(self, token: str, backend, allowed_networks=None):
         self.token = token
         self.backend = backend
         self.input_lock = threading.Lock()
+        self.failures = FailureTracker()
+        self.allowed_networks = [ipaddress.ip_network(net, strict=False)
+                                 for net in (allowed_networks or DEFAULT_ALLOWED_NETWORKS)]
 
-    def authorized(self, supplied: str) -> bool:
-        return hmac.compare_digest(self.token, supplied or "")
+    def authorized(self, supplied) -> bool:
+        return hmac.compare_digest(self.token.encode("utf-8"), str(supplied or "").encode("utf-8"))
+
+    def address_allowed(self, address: str) -> bool:
+        try:
+            ip = ipaddress.ip_address(address.split("%")[0])
+        except ValueError:
+            return False
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        return any(ip in net for net in self.allowed_networks)
 
     def execute(self, command: dict) -> None:
         if not self.authorized(str(command.get("token", ""))):
@@ -598,41 +637,99 @@ class State:
                 raise ValueError(f"unknown command: {kind}")
 
 
+class LimitedServerMixin:
+    """Réseaux autorisés et nombre de connexions plafonné, pour les deux serveurs."""
+
+    def init_limits(self, state):
+        self.state = state
+        self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+
+    def verify_request(self, request, client_address) -> bool:
+        if not self.state.address_allowed(client_address[0]):
+            LOG.warning("Refused connection from %s (outside allowed_networks)", client_address[0])
+            return False
+        return True
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            LOG.warning("Too many connections, dropping %s", client_address[0])
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
 class ControlHandler(socketserver.StreamRequestHandler):
+    # Le client envoie un ping toutes les 2 s : une minute de silence signale une connexion morte.
+    timeout = 60
+
     def handle(self) -> None:
-        LOG.info("Control connection from %s", self.client_address[0])
+        address = self.client_address[0]
+        LOG.info("Control connection from %s", address)
         self.request.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        self.request.settimeout(10)  # le hello doit arriver vite
+        wants_pong = False
         while True:
             try:
                 line = self.rfile.readline(65536)
                 if not line:
                     return
                 command = json.loads(line.decode("utf-8"))
+                if not isinstance(command, dict):
+                    raise ValueError("invalid message")
                 self.server.state.execute(command)
-                if command.get("type") == "hello":
-                    self.wfile.write(json.dumps({"status": "ok", "version": PROTOCOL_VERSION}).encode("utf-8") + b"\n")
-                    self.wfile.flush()
+                kind = command.get("type")
+                if kind == "hello":
+                    self.server.state.failures.success(address)
+                    self.request.settimeout(self.timeout)
+                    wants_pong = command.get("pong") is True
+                    self.reply({"status": "ok", "version": PROTOCOL_VERSION})
+                elif kind == "ping" and wants_pong:
+                    self.reply({"type": "pong"})
             except (ConnectionError, TimeoutError, socket.timeout):
                 return
             except PermissionError as exc:
-                self.wfile.write(b'{"status":"error","reason":"authentication"}\n')
-                self.wfile.flush()
-                LOG.warning("Rejected connection from %s: %s", self.client_address[0], exc)
+                LOG.warning("Rejected connection from %s: %s", address, exc)
+                self.server.state.failures.penalty(address)
+                try:
+                    self.reply({"status": "error", "reason": "authentication"})
+                except OSError:
+                    pass
                 return
             except Exception as exc:
-                LOG.warning("Rejected command from %s: %s", self.client_address[0], exc)
+                LOG.warning("Rejected command from %s: %s", address, exc)
+
+    def reply(self, value: dict) -> None:
+        self.wfile.write(json.dumps(value).encode("utf-8") + b"\n")
+        self.wfile.flush()
 
 
-class ControlServer(socketserver.ThreadingTCPServer):
+class ControlServer(LimitedServerMixin, socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
     def __init__(self, address, state):
-        self.state = state
+        self.init_limits(state)
         super().__init__(address, ControlHandler)
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def end_headers(self) -> None:
+        # Annonce le protocole : l'app passe alors le code en en-tête, hors de l'URL.
+        self.send_header("X-TelecomHand-Protocol", str(PROTOCOL_VERSION))
+        super().end_headers()
+
     def send_json(self, value: dict) -> None:
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
         self.send_response(200)
@@ -644,10 +741,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
-        token = parse_qs(parsed.query).get("token", [""])[0]
+        token = self.headers.get(TOKEN_HEADER) or parse_qs(parsed.query).get("token", [""])[0]
         if not self.server.state.authorized(token):
+            self.server.state.failures.penalty(self.client_address[0])
             self.send_error(403)
             return
+        self.server.state.failures.success(self.client_address[0])
         if parsed.path == "/audio-outputs.json":
             try:
                 self.send_json({"outputs": self.server.state.backend.audio_outputs()})
@@ -726,11 +825,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
         return
 
 
-class PreviewServer(ThreadingHTTPServer):
+class PreviewServer(LimitedServerMixin, ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, address, state):
-        self.state = state
+        self.init_limits(state)
         super().__init__(address, PreviewHandler)
 
 
@@ -764,6 +863,12 @@ def load_config(path: Path) -> dict:
     defaults = {"bind": "0.0.0.0", "port": 45870}
     if path.exists():
         defaults.update(json.loads(path.read_text(encoding="utf-8")))
+        if os.name != "nt":
+            # Une configuration copiée à la main garde sinon des droits trop larges.
+            try:
+                path.chmod(0o600)
+            except OSError:
+                pass
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
         defaults["token"] = secrets.token_urlsafe(32)
@@ -774,6 +879,13 @@ def load_config(path: Path) -> dict:
     weak_allowed = defaults.get("allow_weak_token") is True
     if not isinstance(token, str) or not token or (not weak_allowed and (len(token) < 16 or token in {"telecomhand", "change-moi-avec-un-code-long"})):
         raise ValueError(f"Configure a unique token of at least 16 characters in {path}")
+    if weak_allowed and str(defaults.get("bind")) not in {"127.0.0.1", "::1", "localhost"}:
+        LOG.warning("allow_weak_token with bind %s: a short code can be guessed from the network", defaults.get("bind"))
+    networks = defaults.get("allowed_networks", DEFAULT_ALLOWED_NETWORKS)
+    if not isinstance(networks, list) or not networks:
+        raise ValueError("allowed_networks must be a non-empty list of networks")
+    for network in networks:
+        ipaddress.ip_network(str(network), strict=False)
     return defaults
 
 
@@ -820,7 +932,7 @@ def main() -> None:
         handlers = [logging.FileHandler(application_directory() / "client.log", encoding="utf-8")]
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
     config = load_config(Path(args.config))
-    state = State(str(config["token"]), create_backend())
+    state = State(str(config["token"]), create_backend(), [str(net) for net in config.get("allowed_networks", DEFAULT_ALLOWED_NETWORKS)])
     control = ControlServer((str(config["bind"]), int(config["port"])), state)
     preview = PreviewServer((str(config["bind"]), int(config["port"]) + 1), state)
     threading.Thread(target=preview.serve_forever, daemon=True).start()

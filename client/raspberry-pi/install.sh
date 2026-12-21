@@ -19,7 +19,19 @@ cp "$SCRIPT_DIR/telecomhand_gamepad_panel.py" "$INSTALL_DIR/telecomhand_gamepad_
 [ -f "$INSTALL_DIR/gamepad.json" ] || cp "$SCRIPT_DIR/gamepad.json" "$INSTALL_DIR/gamepad.json"
 python3 -m venv --system-site-packages "$INSTALL_DIR/.venv"
 "$INSTALL_DIR/.venv/bin/pip" install --upgrade pip
-"$INSTALL_DIR/.venv/bin/pip" install PyAutoGUI Pillow
+# Versions figées : une mise à jour n'installe pas une version de paquet non testée.
+"$INSTALL_DIR/.venv/bin/pip" install -r "$SCRIPT_DIR/../requirements.txt"
+
+# Redémarrer et éteindre depuis la télécommande, sans donner tout sudo à l'agent.
+SUDOERS_FILE="/etc/sudoers.d/telecomhand"
+SUDOERS_TMP="$(mktemp)"
+printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff\n' "$CURRENT_USER" > "$SUDOERS_TMP"
+if sudo visudo -cf "$SUDOERS_TMP" >/dev/null; then
+    sudo install -m 0440 -o root -g root "$SUDOERS_TMP" "$SUDOERS_FILE"
+else
+    echo "Règle sudoers invalide : redémarrage et extinction à distance indisponibles." >&2
+fi
+rm -f "$SUDOERS_TMP"
 
 sudo groupadd -f input
 sudo usermod -aG input "$CURRENT_USER"

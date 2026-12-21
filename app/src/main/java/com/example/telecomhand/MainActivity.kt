@@ -1,6 +1,9 @@
 package com.example.telecomhand
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.view.KeyEvent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -69,6 +72,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -112,7 +120,7 @@ data class RemoteDevice(
     val name: String,
     val host: String,
     val port: Int = 45870,
-    val token: String = "telecomhand",
+    val token: String = "",
     val os: DeviceOs = DeviceOs.WINDOWS
 )
 
@@ -146,19 +154,84 @@ internal fun tileAsset(id: String, name: String = ""): Int? = when {
     else -> null
 }
 
+/** Touches physiques de volume : l'interface y branche l'appareil piloté tant qu'il est connecté. */
+internal object VolumeKeys {
+    @Volatile var handler: ((up: Boolean) -> Unit)? = null
+}
+
 class MainActivity : ComponentActivity() {
+    /** Vrai entre onStart et onStop : connexion et sondages s'arrêtent en arrière-plan. */
+    private val foreground = mutableStateOf(false)
+    /** Change à chaque nouveau réseau (Wi-Fi retrouvé, passage en 4G…) : on se reconnecte aussitôt. */
+    private val network = mutableIntStateOf(0)
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var lastVolumeRepeat = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
-        setContent { TelecomHandTheme { TelecomHandApp() } }
+        setContent { TelecomHandTheme { TelecomHandApp(foreground.value, network.intValue) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        foreground.value = true
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private var first = true
+            override fun onAvailable(network: Network) {
+                // Le premier appel décrit le réseau déjà actif : rien n'a changé.
+                if (first) { first = false; return }
+                runOnUiThread { this@MainActivity.network.intValue++ }
+            }
+        }
+        runCatching { manager.registerDefaultNetworkCallback(callback) }.onSuccess { networkCallback = callback }
+    }
+
+    override fun onStop() {
+        foreground.value = false
+        networkCallback?.let { callback ->
+            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
+        }
+        networkCallback = null
+        super.onStop()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val up = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> true
+            KeyEvent.KEYCODE_VOLUME_DOWN -> false
+            else -> null
+        }
+        val handler = VolumeKeys.handler
+        if (up == null || handler == null) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            // Bouton maintenu : la répétition du système est trop rapide pour la TV, on l'espace.
+            val now = SystemClock.uptimeMillis()
+            if (event.repeatCount == 0 || now - lastVolumeRepeat >= 140) {
+                lastVolumeRepeat = now
+                handler(up)
+            }
+        }
+        return true
+    }
+}
+
+/** Écran allumé tant que la télécommande est affichée : pas de déverrouillage entre deux commandes. */
+@Composable
+internal fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
     }
 }
 
 @Composable
-private fun TelecomHandApp() {
+private fun TelecomHandApp(foreground: Boolean, network: Int) {
     val context = LocalContext.current
     val store = remember { DeviceStore(context) }
     var devices by remember { mutableStateOf(store.load()) }
@@ -167,26 +240,45 @@ private fun TelecomHandApp() {
     val selected = devices.firstOrNull { it.id == selectedId } ?: devices.firstOrNull()
     val connection = remember { RemoteConnection() }
     var connectionState by remember { mutableStateOf(ConnectionState.OFFLINE) }
+    var issue by remember { mutableStateOf<ConnectionIssue?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
     var remoteState by remember { mutableStateOf(RemoteState()) }
     var tvState by remember { mutableStateOf(TvState()) }
     var tvRefresh by remember { mutableIntStateOf(0) }
+    // Heure du dernier changement local (volume, lecture…) : un relevé plus ancien ne l'écrase pas.
+    val localChangeAt = remember { longArrayOf(0L) }
     val connected = connectionState == ConnectionState.CONNECTED
 
-    DisposableEffect(selected) {
-        if (selected == null) {
+    LaunchedEffect(selected?.id) { issue = null }
+    DisposableEffect(selected, foreground, network, retry) {
+        if (selected == null || !foreground) {
             connection.disconnect()
             connectionState = ConnectionState.OFFLINE
         } else {
             connectionState = ConnectionState.CONNECTING
-            connection.connect(selected) { connectionState = it }
+            connection.connect(selected) { state, cause ->
+                connectionState = state
+                if (state == ConnectionState.CONNECTED) issue = null else if (cause != null) issue = cause
+            }
         }
         onDispose { connection.disconnect() }
     }
-    LaunchedEffect(selected) {
-        while (isActive && selected != null) {
+    LaunchedEffect(selected, foreground) {
+        while (isActive && selected != null && foreground) {
             delay(2000)
             connection.send("ping")
         }
+    }
+    DisposableEffect(connected, selected?.id) {
+        VolumeKeys.handler = if (!connected) null else { up ->
+            if (tvState.raspyTv) {
+                val delta = if (up) 5 else -5
+                connection.send("tv_volume", "delta" to delta)
+                tvState = tvState.copy(volume = (tvState.volume + delta).coerceIn(0, 100), muted = false)
+                localChangeAt[0] = SystemClock.uptimeMillis()
+            } else connection.send("volume", "action" to if (up) "up" else "down")
+        }
+        onDispose { VolumeKeys.handler = null }
     }
     LaunchedEffect(selected, connectionState, screen) {
         if (selected == null || connectionState != ConnectionState.CONNECTED) {
@@ -201,16 +293,19 @@ private fun TelecomHandApp() {
     // Détection de RaspyTV : seul l'agent Linux du Raspberry Pi répond à /tv-state.json.
     // Elle passe par HTTP sans attendre la connexion de contrôle : pas d'écran classique fugace au lancement.
     LaunchedEffect(selected?.id) { tvState = TvState() }
-    LaunchedEffect(selected?.id, selected?.os, connected, screen, tvRefresh) {
+    LaunchedEffect(selected?.id, selected?.os, connected, screen, tvRefresh, foreground) {
         if (selected == null || selected.os != DeviceOs.LINUX) {
             tvState = TvState()
             return@LaunchedEffect
         }
+        if (!foreground) return@LaunchedEffect
         if (tvRefresh > 0) delay(500)
         while (isActive) {
+            val requestedAt = SystemClock.uptimeMillis()
             val next = withContext(Dispatchers.IO) { connection.fetchTvState(selected) }
-            // Une requête perdue ne fait pas quitter le mode RaspyTV.
-            if (next != null) tvState = next
+            // Une requête perdue ne fait pas quitter le mode RaspyTV ; un relevé parti avant un
+            // changement local (volume, lecture) ne l'annule pas.
+            if (next != null && requestedAt > localChangeAt[0] + 300) tvState = next
             delay(when {
                 next == null && !tvState.raspyTv -> 1500
                 !tvState.raspyTv -> 12000
@@ -226,7 +321,10 @@ private fun TelecomHandApp() {
     }
     BackHandler(enabled = screen != Screen.HOME) { back() }
 
+    val onRetry: () -> Unit = { retry++ }
+    val imageAuth = ImageAuth(selected?.token.orEmpty(), connection.headerAuth)
     Surface(Modifier.fillMaxSize(), color = Ink) {
+      CompositionLocalProvider(LocalImageAuth provides imageAuth) {
         AnimatedContent(
             targetState = screen,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
@@ -236,16 +334,18 @@ private fun TelecomHandApp() {
             when (current) {
                 Screen.HOME -> if (tvState.raspyTv && selected != null) {
                     RaspyTvHome(
-                        device = selected, devices = devices, state = connectionState, connection = connection,
+                        device = selected, devices = devices, state = connectionState, issue = issue, connection = connection,
                         tv = tvState, games = remoteState.games,
-                        onLocalChange = { tvState = it },
+                        onLocalChange = { tvState = it; localChangeAt[0] = SystemClock.uptimeMillis() },
                         onRefresh = { tvRefresh++ },
+                        onRetry = onRetry,
                         onSelect = { selectedId = it.id; store.select(it.id) },
                         onNavigate = { screen = it }
                     )
                 } else {
                     HomeScreen(
-                        selected, devices, connectionState, connection,
+                        selected, devices, connectionState, issue, connection,
+                        onRetry = onRetry,
                         onSelect = { selectedId = it.id; store.select(it.id) },
                         onNavigate = { screen = it }
                     )
@@ -265,6 +365,54 @@ private fun TelecomHandApp() {
                 }
             }
         }
+      }
+    }
+}
+
+/** Pourquoi la connexion échoue, affiché avec un bouton Réessayer. */
+internal enum class ConnectionIssue(val label: String) {
+    UNREACHABLE("Appareil injoignable : vérifiez qu’il est allumé et sur le même réseau"),
+    REFUSED("Code d’accès refusé : vérifiez-le dans Appareils"),
+    LOST("Connexion perdue")
+}
+
+/** Bandeau hors ligne : la raison et un bouton pour réessayer tout de suite. */
+@Composable
+internal fun OfflineBanner(state: ConnectionState, issue: ConnectionIssue?, onRetry: () -> Unit) {
+    if (state == ConnectionState.CONNECTED || issue == null) return
+    val haptics = rememberHaptics()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(KeyShape).background(Surface2)
+            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(if (issue == ConnectionIssue.REFUSED) Icons.Rounded.Lock else Icons.Rounded.WifiOff, null, tint = Amber, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        // La raison reste affichée pendant les nouveaux essais (l'en-tête indique « Connexion… »).
+        Text(issue.label, color = TextPrimary, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { haptics.tap(); onRetry() }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Réessayer", color = Lagoon, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Code d'accès pour les images : en en-tête avec un agent en protocole 6, dans l'URL sinon. */
+internal data class ImageAuth(val token: String, val header: Boolean)
+
+internal val LocalImageAuth = staticCompositionLocalOf { ImageAuth("", false) }
+
+internal const val TokenHeader = "X-TelecomHand-Token"
+
+@Composable
+internal fun authImage(url: String): Any? {
+    if (url.isBlank()) return null
+    val context = LocalContext.current
+    val auth = LocalImageAuth.current
+    return remember(url, auth) {
+        val builder = coil.request.ImageRequest.Builder(context)
+        if (auth.header) builder.data(url).setHeader(TokenHeader, auth.token)
+        else builder.data(url + (if ('?' in url) "&" else "?") + "token=" + Uri.encode(auth.token))
+        builder.build()
     }
 }
 
@@ -272,12 +420,14 @@ private fun TelecomHandApp() {
 
 @Composable
 private fun HomeScreen(
-    selected: RemoteDevice?, devices: List<RemoteDevice>, state: ConnectionState, connection: RemoteConnection,
-    onSelect: (RemoteDevice) -> Unit, onNavigate: (Screen) -> Unit
+    selected: RemoteDevice?, devices: List<RemoteDevice>, state: ConnectionState, issue: ConnectionIssue?, connection: RemoteConnection,
+    onRetry: () -> Unit, onSelect: (RemoteDevice) -> Unit, onNavigate: (Screen) -> Unit
 ) {
     val connected = state == ConnectionState.CONNECTED
+    if (selected != null) KeepScreenOn()
     Column(Modifier.fillMaxSize()) {
         DeviceHeader(selected, devices, state, null, onSelect, onSettings = { onNavigate(Screen.SETTINGS) })
+        if (selected != null) OfflineBanner(state, issue, onRetry)
         MousePad(connection, selected, connected, Modifier.weight(1f))
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
@@ -401,13 +551,14 @@ private fun DeviceAvatar(device: RemoteDevice?, state: ConnectionState) {
 internal fun ActionButton(label: String, color: Color, enabled: Boolean, onClick: () -> Unit, glyph: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val haptics = rememberHaptics()
     val alpha = if (enabled) 1f else .35f
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
         Box(
-            Modifier.size(60.dp).graphicsLayer { scaleX = if (pressed) .94f else 1f; scaleY = scaleX }
+            Modifier.size(64.dp).graphicsLayer { scaleX = if (pressed) .94f else 1f; scaleY = scaleX }
                 .clip(RoundedCornerShape(20.dp))
                 .background(color.copy(alpha = if (pressed) .30f else .15f))
-                .clickable(source, null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
+                .clickable(source, null, enabled = enabled, role = Role.Button, onClickLabel = label) { haptics.confirm(); onClick() },
             contentAlignment = Alignment.Center
         ) { glyph() }
         Spacer(Modifier.height(7.dp))
@@ -549,6 +700,7 @@ private val TrailAccent = Color(0xFFDCE6FF)
 @Composable
 private fun TouchSurface(connection: RemoteConnection, noDevice: Boolean, modifier: Modifier = Modifier) {
     val trail = remember { FingerTrail() }
+    val haptics = rememberHaptics()
     LaunchedEffect(trail.animating) {
         while (isActive && trail.animating) {
             withFrameMillis { }
@@ -575,14 +727,17 @@ private fun TouchSurface(connection: RemoteConnection, noDevice: Boolean, modifi
                 try {
                     while (true) {
                         val remaining = longPressDelay - (SystemClock.uptimeMillis() - startedAt)
-                        val event = if (!moved && !dragging && remaining > 0) {
-                            withTimeoutOrNull(remaining) { awaitPointerEvent(PointerEventPass.Main) }
-                        } else {
-                            awaitPointerEvent(PointerEventPass.Main)
+                        // Un doigt immobile tremble un peu : ces petits mouvements n'annulent pas l'appui long.
+                        val event = when {
+                            moved || dragging -> awaitPointerEvent(PointerEventPass.Main)
+                            remaining <= 0 -> null
+                            else -> withTimeoutOrNull(remaining) { awaitPointerEvent(PointerEventPass.Main) }
                         }
                         if (event == null) {
                             dragging = true
                             trail.held = true
+                            // Sans ce retour, rien n'indique que la saisie (glisser-déposer) a commencé.
+                            haptics.hold()
                             connection.send("button_down", "button" to "left")
                             continue
                         }
@@ -590,8 +745,12 @@ private fun TouchSurface(connection: RemoteConnection, noDevice: Boolean, modifi
                         if (pressed.isEmpty()) {
                             if (dragging) {
                                 connection.send("button_up", "button" to "left")
+                                haptics.tap()
                                 dragging = false
-                            } else if (!moved && !usedTwoFingers) connection.send("click", "button" to "left")
+                            } else if (!moved && !usedTwoFingers) {
+                                haptics.confirm()
+                                connection.send("click", "button" to "left")
+                            }
                             break
                         }
                         if (pressed.size >= 2) {
@@ -668,6 +827,7 @@ private fun ScrollRail(enabled: Boolean, os: DeviceOs, onScroll: (Int) -> Unit, 
     val thumb = remember { Animatable(0f) }
     var held by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
     val latestOnScroll by rememberUpdatedState(onScroll)
     // Windows compte 120 unités par cran et accepte les fractions ; l'agent Linux compte en crans entiers.
     val unitsPerNotch = if (os == DeviceOs.WINDOWS) 120 else 1
@@ -700,6 +860,7 @@ private fun ScrollRail(enabled: Boolean, os: DeviceOs, onScroll: (Int) -> Unit, 
                 down.consume()
                 val travel = size.height * RailTravelRatio
                 held = true
+                haptics.tick()
                 try {
                     while (true) {
                         val event = awaitPointerEvent()
@@ -769,6 +930,7 @@ internal fun Key(
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val haptics = rememberHaptics()
     val background by animateColorAsState(
         when {
             active -> accent.copy(alpha = .22f)
@@ -784,7 +946,7 @@ internal fun Key(
     Box(
         modifier.height(48.dp).clip(KeyShape).background(background)
             .then(if (active) Modifier.border(1.dp, accent.copy(alpha = .5f), KeyShape) else Modifier)
-            .clickable(source, null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
+            .clickable(source, null, enabled = enabled, role = Role.Button, onClickLabel = label) { haptics.tap(); onClick() },
         contentAlignment = Alignment.Center
     ) {
         if (icon != null) Icon(icon, label, tint = content, modifier = Modifier.size(22.dp))
@@ -870,44 +1032,69 @@ private fun LinuxAudioOutputPicker(device: RemoteDevice, connection: RemoteConne
 @Composable
 internal fun ColumnScope.KeyboardScreen(enabled: Boolean, connection: RemoteConnection) {
     var text by remember { mutableStateOf("") }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { updated ->
-            if (enabled) {
-                var common = 0
-                val limit = minOf(text.length, updated.length)
-                while (common < limit && text[common] == updated[common]) common++
-                repeat(text.length - common) { connection.send("key", "value" to "backspace") }
-                if (common < updated.length) connection.send("text", "value" to updated.substring(common))
-            }
-            text = updated
-        },
-        modifier = Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
-        placeholder = { Text("Écrire…", color = TextMuted) },
-        leadingIcon = { Icon(Icons.Rounded.Keyboard, null, tint = TextSecondary) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { connection.send("key", "value" to "enter") }),
-        trailingIcon = {
-            IconButton(onClick = { connection.send("key", "value" to "backspace") }, enabled = enabled) {
-                Icon(Icons.AutoMirrored.Rounded.Backspace, "Effacer", tint = TextPrimary, modifier = Modifier.size(20.dp))
-            }
-        },
-        shape = KeyShape,
-        colors = fieldColors()
-    )
-    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        SectionLabel("Navigation")
+    var functionKeys by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    // Le clavier du téléphone s'ouvre tout seul : on tape sans viser le champ.
+    LaunchedEffect(enabled) {
+        if (enabled) {
+            delay(200)
+            runCatching { focus.requestFocus() }
+        }
+    }
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+        SectionLabel("Flèches")
         KeyRows(enabled, connection, listOf(
-            listOf("home" to "Origine", "end" to "Fin", "pageup" to "Pg préc", "pagedown" to "Pg suiv"),
-            listOf("left" to "Gauche", "up" to "Haut", "down" to "Bas", "right" to "Droite")
+            listOf("left" to "Gauche", "up" to "Haut", "down" to "Bas", "right" to "Droite"),
+            listOf("home" to "Origine", "end" to "Fin", "pageup" to "Pg préc", "pagedown" to "Pg suiv")
         ))
-        SectionLabel("Système")
+        SectionLabel("Touches")
         KeyRows(enabled, connection, listOf(
-            listOf("escape" to "Échap", "tab" to "Tab", "capslock" to "Verr Maj"),
-            listOf("enter" to "Entrée", "space" to "Espace", "delete" to "Suppr")
+            listOf("escape" to "Échap", "tab" to "Tab", "space" to "Espace", "delete" to "Suppr")
         ))
-        SectionLabel("Fonction")
-        KeyRows(enabled, connection, (1..12).chunked(4).map { row -> row.map { "f$it" to "F$it" } })
+        Spacer(Modifier.height(8.dp))
+        Key(if (functionKeys) "Masquer F1 à F12" else "Touches F1 à F12", true, Modifier.fillMaxWidth(), active = functionKeys) { functionKeys = !functionKeys }
+        if (functionKeys) {
+            Spacer(Modifier.height(8.dp))
+            KeyRows(enabled, connection, (1..12).chunked(4).map { row -> row.map { "f$it" to "F$it" } })
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    // Champ en bas, juste au-dessus du clavier du téléphone : à portée du pouce.
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { updated ->
+                if (enabled) {
+                    var common = 0
+                    val limit = minOf(text.length, updated.length)
+                    while (common < limit && text[common] == updated[common]) common++
+                    repeat(text.length - common) { connection.send("key", "value" to "backspace") }
+                    if (common < updated.length) connection.send("text", "value" to updated.substring(common))
+                }
+                text = updated
+            },
+            modifier = Modifier.weight(1f).focusRequester(focus), enabled = enabled, singleLine = true,
+            placeholder = { Text("Écrire sur l’écran…", color = TextMuted) },
+            // Pas de correction automatique : elle réécrirait des mots déjà envoyés.
+            keyboardOptions = KeyboardOptions(
+                imeAction = ImeAction.Send, autoCorrectEnabled = false,
+                capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Text
+            ),
+            keyboardActions = KeyboardActions(onSend = { connection.send("key", "value" to "enter"); text = "" }),
+            shape = KeyShape,
+            colors = fieldColors()
+        )
+        Spacer(Modifier.width(8.dp))
+        Key("Effacer", enabled, Modifier.width(52.dp).height(56.dp), icon = Icons.AutoMirrored.Rounded.Backspace) {
+            // Efface à distance et dans le champ : les deux restent identiques.
+            connection.send("key", "value" to "backspace")
+            text = text.dropLast(1)
+        }
+        Spacer(Modifier.width(8.dp))
+        Key("Entrée", enabled, Modifier.width(52.dp).height(56.dp), icon = Icons.AutoMirrored.Rounded.KeyboardReturn, active = true) {
+            connection.send("key", "value" to "enter")
+            text = ""
+        }
     }
 }
 
@@ -1086,17 +1273,18 @@ private fun MediaControls(media: MediaInfo, enabled: Boolean, onControl: (String
 
 @Composable
 private fun TileGrid(tiles: List<RemoteTile>, enabled: Boolean, onClick: (RemoteTile) -> Unit) {
+    val haptics = rememberHaptics()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { tile ->
                     Column(
-                        Modifier.weight(1f).clip(KeyShape).background(Surface1).clickable(enabled = enabled) { onClick(tile) }.padding(vertical = 12.dp, horizontal = 4.dp),
+                        Modifier.weight(1f).clip(KeyShape).background(Surface1).clickable(enabled = enabled) { haptics.tap(); onClick(tile) }.padding(vertical = 12.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         val asset = tileAsset(tile.id, tile.name)
                         when {
-                            tile.image.isNotBlank() -> AsyncImage(model = tile.image, contentDescription = tile.name, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                            tile.image.isNotBlank() -> AsyncImage(model = authImage(tile.image), contentDescription = tile.name, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
                             asset != null -> Image(painterResource(asset), tile.name, Modifier.size(32.dp), contentScale = ContentScale.Fit)
                             else -> LetterBadge(tile.name, Violet, 32.dp)
                         }
@@ -1275,7 +1463,7 @@ private class DeviceStore(context: Context) {
                 RemoteDevice(
                     id = it.getString("id"), name = storedName, host = it.getString("host"),
                     port = if (storedPort == 47990) 45870 else storedPort,
-                    token = it.optString("token", "telecomhand"), os = storedOs
+                    token = it.optString("token", ""), os = storedOs
                 )
             }
         }
@@ -1296,16 +1484,28 @@ internal class RemoteConnection {
     @Volatile private var socket: Socket? = null
     @Volatile private var writer: BufferedWriter? = null
     @Volatile private var device: RemoteDevice? = null
-    @Volatile private var stateCallback: ((ConnectionState) -> Unit)? = null
+    @Volatile private var stateCallback: ((ConnectionState, ConnectionIssue?) -> Unit)? = null
     @Volatile private var protocolVersion: Int = 0
+    @Volatile private var lastIssue: ConnectionIssue? = null
     val supportsScreenLock get() = protocolVersion >= 3
     /** Commandes tv, tv_media, tv_volume et system_power : agent du Raspberry Pi en protocole 5. */
     val supportsRaspyTv get() = protocolVersion >= 5
+    /**
+     * Agent en protocole 6 : le code d'accès passe en en-tête HTTP, plus dans l'URL. Repéré par la
+     * poignée de main ou par l'en-tête X-TelecomHand-Protocol d'une réponse HTTP.
+     */
+    var headerAuth by mutableStateOf(false)
+        private set
+    @Volatile private var headerAuthDevice: String? = null
 
-    fun connect(target: RemoteDevice, onState: (ConnectionState) -> Unit) {
+    private class AuthenticationRefused : Exception()
+
+    fun connect(target: RemoteDevice, onState: (ConnectionState, ConnectionIssue?) -> Unit) {
         val attempt = generation.incrementAndGet()
         closeSocket()
         protocolVersion = 0
+        lastIssue = null
+        if (headerAuthDevice != target.id) { headerAuthDevice = null; headerAuth = false }
         device = target
         stateCallback = onState
         publish(ConnectionState.CONNECTING)
@@ -1316,23 +1516,28 @@ internal class RemoteConnection {
         connector.execute {
             while (generation.get() == attempt && socket == null) {
                 var next: Socket? = null
+                var reached = false
                 try {
                     Log.d("TelecomHand", "Connexion à ${target.host}:${target.port}")
                     next = Socket().apply {
                         connect(InetSocketAddress(target.host, target.port), 2500)
                         tcpNoDelay = true
-                        soTimeout = 2500
+                        soTimeout = 4000
                     }
+                    reached = true
                     val nextWriter = BufferedWriter(OutputStreamWriter(next.getOutputStream()))
                     val reader = BufferedReader(InputStreamReader(next.getInputStream()))
-                    val hello = JSONObject().put("type", "hello").put("token", target.token)
+                    // pong : un agent en protocole 6 répond aux pings, ce qui révèle une connexion morte.
+                    val hello = JSONObject().put("type", "hello").put("token", target.token).put("version", 6).put("pong", true)
                     nextWriter.write(hello.toString())
                     nextWriter.newLine()
                     nextWriter.flush()
                     val acknowledgement = reader.readLine()?.let(::JSONObject)
+                    if (acknowledgement?.optString("reason") == "authentication") throw AuthenticationRefused()
                     if (acknowledgement?.optString("status") != "ok") error("Handshake refusé")
                     val negotiatedVersion = acknowledgement.optInt("version", 0)
-                    next.soTimeout = 0
+                    // Avec les pongs, plus de 7 s sans nouvelles (ping toutes les 2 s) signale une connexion morte.
+                    next.soTimeout = if (negotiatedVersion >= 6) 7000 else 0
                     if (generation.get() != attempt) {
                         next.close()
                         return@execute
@@ -1340,20 +1545,47 @@ internal class RemoteConnection {
                     socket = next
                     writer = nextWriter
                     protocolVersion = negotiatedVersion
+                    lastIssue = null
+                    if (negotiatedVersion >= 6) markHeaderAuth(target)
                     Log.i("TelecomHand", "Client distant authentifié (protocole $negotiatedVersion)")
                     publish(ConnectionState.CONNECTED)
+                    if (negotiatedVersion >= 6) watchConnection(target, attempt, next, reader)
                     return@execute
                 } catch (error: Exception) {
-                    Log.w("TelecomHand", "Connexion impossible: ${error.message}")
+                    // Un agent qui ne répond plus après un code faux le retarde volontairement.
+                    val issue = when {
+                        error is AuthenticationRefused -> ConnectionIssue.REFUSED
+                        reached && error is java.net.SocketTimeoutException && lastIssue == ConnectionIssue.REFUSED -> ConnectionIssue.REFUSED
+                        else -> ConnectionIssue.UNREACHABLE
+                    }
+                    Log.w("TelecomHand", "Connexion impossible (${issue.name}): ${error.javaClass.simpleName}")
                     runCatching { next?.close() }
                     if (generation.get() == attempt) {
-                        publish(ConnectionState.OFFLINE)
-                        Thread.sleep(1800)
-                        if (generation.get() == attempt) publish(ConnectionState.CONNECTING)
+                        lastIssue = issue
+                        publish(ConnectionState.OFFLINE, issue)
+                        Thread.sleep(if (issue == ConnectionIssue.REFUSED) 6000 else 1800)
+                        if (generation.get() == attempt) publish(ConnectionState.CONNECTING, issue)
                     }
                 }
             }
         }
+    }
+
+    /** Lit les pongs : sans réponse, la connexion est morte (veille, Wi-Fi perdu) et on la refait. */
+    private fun watchConnection(target: RemoteDevice, attempt: Int, current: Socket, reader: BufferedReader) {
+        Thread({
+            try {
+                while (true) reader.readLine() ?: break
+            } catch (_: Exception) {
+            }
+            if (generation.get() == attempt && socket === current) {
+                Log.w("TelecomHand", "Connexion perdue, reconnexion")
+                closeSocket()
+                lastIssue = ConnectionIssue.LOST
+                publish(ConnectionState.OFFLINE, ConnectionIssue.LOST)
+                startConnectionLoop(target, attempt)
+            }
+        }, "telecomhand-watch").apply { isDaemon = true }.start()
     }
 
     fun disconnect() {
@@ -1372,9 +1604,15 @@ internal class RemoteConnection {
         protocolVersion = 0
     }
 
-    private fun publish(state: ConnectionState) {
+    private fun publish(state: ConnectionState, issue: ConnectionIssue? = null) {
         val attempt = generation.get()
-        mainHandler.post { if (generation.get() == attempt) stateCallback?.invoke(state) }
+        mainHandler.post { if (generation.get() == attempt) stateCallback?.invoke(state, issue) }
+    }
+
+    private fun markHeaderAuth(target: RemoteDevice) {
+        if (headerAuthDevice == target.id) return
+        headerAuthDevice = target.id
+        mainHandler.post { if (device?.id == target.id) headerAuth = true }
     }
 
     fun send(type: String, vararg values: Pair<String, Any>) {
@@ -1393,10 +1631,11 @@ internal class RemoteConnection {
                     output.flush()
                 }
             } catch (error: Exception) {
-                Log.w("TelecomHand", "Commande $type non envoyée: ${error.message}")
-                if (generation.get() == attempt) {
+                Log.w("TelecomHand", "Commande $type non envoyée: ${error.javaClass.simpleName}")
+                if (generation.get() == attempt && writer === output) {
                     closeSocket()
-                    publish(ConnectionState.OFFLINE)
+                    lastIssue = ConnectionIssue.LOST
+                    publish(ConnectionState.OFFLINE, ConnectionIssue.LOST)
                     startConnectionLoop(target, attempt)
                 }
             }
@@ -1404,38 +1643,56 @@ internal class RemoteConnection {
     }
 
     private fun httpBase(target: RemoteDevice) = "http://${target.host}:${target.port + 1}"
-    private fun encodedToken(target: RemoteDevice) = java.net.URLEncoder.encode(target.token, "UTF-8")
 
-    private fun getText(url: String, readTimeoutMs: Int): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 1800; readTimeout = readTimeoutMs; useCaches = false; setRequestProperty("Connection", "close") }
-        return try { connection.inputStream.bufferedReader().use { it.readText() } } finally { connection.disconnect() }
+    /** Ouvre une requête authentifiée : code en en-tête (protocole 6) ou dans l'URL (agents plus anciens). */
+    private fun open(target: RemoteDevice, pathAndQuery: String, connectMs: Int, readMs: Int): HttpURLConnection {
+        val header = headerAuthDevice == target.id
+        val url = if (header) "${httpBase(target)}$pathAndQuery"
+        else "${httpBase(target)}$pathAndQuery${if ('?' in pathAndQuery) "&" else "?"}token=${Uri.encode(target.token)}"
+        return (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = connectMs; readTimeout = readMs; useCaches = false
+            setRequestProperty("Connection", "close")
+            if (header) setRequestProperty(TokenHeader, target.token)
+        }
+    }
+
+    private fun noteProtocol(target: RemoteDevice, connection: HttpURLConnection) {
+        val version = connection.getHeaderField("X-TelecomHand-Protocol")?.toIntOrNull() ?: return
+        if (version >= 6) markHeaderAuth(target)
+    }
+
+    private fun getText(target: RemoteDevice, pathAndQuery: String, readTimeoutMs: Int): String {
+        val connection = open(target, pathAndQuery, 1800, readTimeoutMs)
+        return try {
+            noteProtocol(target, connection)
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } finally { connection.disconnect() }
     }
 
     fun fetchFrame(target: RemoteDevice): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
-        val url = URL("${httpBase(target)}/screen.jpg?token=${encodedToken(target)}")
-        val connection = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 1400; readTimeout = 2500; useCaches = false }
+        val connection = open(target, "/screen.jpg", 1400, 2500)
         try { connection.inputStream.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }
         finally { connection.disconnect() }
     }.getOrNull()
 
     fun fetchAudioOutputs(target: RemoteDevice): List<AudioOutput> = runCatching {
-        val array = JSONObject(getText("${httpBase(target)}/audio-outputs.json?token=${encodedToken(target)}", 3000)).getJSONArray("outputs")
+        val array = JSONObject(getText(target, "/audio-outputs.json", 3000)).getJSONArray("outputs")
         List(array.length()) { index ->
             array.getJSONObject(index).let { AudioOutput(it.getString("id"), it.getString("name"), it.optBoolean("active")) }
         }.also { Log.i("TelecomHand", "${it.size} sortie(s) audio détectée(s)") }
     }.getOrElse { error ->
-        Log.w("TelecomHand", "Sorties audio indisponibles: ${error.message}", error)
+        // Jamais le message de l'erreur : il contient l'URL, donc le code d'accès des anciens agents.
+        Log.w("TelecomHand", "Sorties audio indisponibles: ${error.javaClass.simpleName}")
         emptyList()
     }
 
     fun fetchRemoteState(target: RemoteDevice): RemoteState = runCatching {
-        val token = encodedToken(target)
-        val root = JSONObject(getText("${httpBase(target)}/remote-state.json?token=$token", 4500))
+        val root = JSONObject(getText(target, "/remote-state.json", 4500))
         fun tiles(name: String): List<RemoteTile> {
             val array = root.optJSONArray(name) ?: return emptyList()
             return List(array.length()) { index -> array.getJSONObject(index).let { item ->
                 val id = item.optString("id")
-                val image = if (item.optBoolean("hasImage")) "${httpBase(target)}/game-image?token=$token&id=${Uri.encode(id)}" else ""
+                val image = if (item.optBoolean("hasImage")) "${httpBase(target)}/game-image?id=${Uri.encode(id)}" else ""
                 RemoteTile(id, item.optString("name"), image)
             } }
                 .filter { it.id.isNotBlank() && it.name.isNotBlank() }
@@ -1446,17 +1703,16 @@ internal class RemoteConnection {
             media = MediaInfo(media.optBoolean("available"), media.optString("title"), media.optString("artist"), media.optBoolean("playing"), media.optInt("position"), media.optInt("duration"))
         )
     }.getOrElse { error ->
-        Log.d("TelecomHand", "État distant indisponible: ${error.message}")
+        Log.d("TelecomHand", "État distant indisponible: ${error.javaClass.simpleName}")
         RemoteState()
     }
 
     /** État RaspyTV, ou null si la requête échoue (le dernier état connu reste affiché). */
     fun fetchTvState(target: RemoteDevice): TvState? = runCatching {
-        val token = encodedToken(target)
-        val root = JSONObject(getText("${httpBase(target)}/tv-state.json?token=$token", 4500))
-        parseTvState(root, httpBase(target), token)
+        val root = JSONObject(getText(target, "/tv-state.json", 4500))
+        parseTvState(root, httpBase(target))
     }.getOrElse { error ->
-        Log.d("TelecomHand", "État RaspyTV indisponible: ${error.message}")
+        Log.d("TelecomHand", "État RaspyTV indisponible: ${error.javaClass.simpleName}")
         // 404 : agent antérieur au protocole 5, sans mode RaspyTV.
         if (error is java.io.FileNotFoundException) TvState() else null
     }

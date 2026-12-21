@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/v1.10/raspytv-remote.png" alt="Télécommande RaspyTV" width="250">
-  <img src="docs/images/v1.10/raspytv-apps.png" alt="Applications et jeux" width="250">
+  <img src="docs/images/v1.12/raspytv-remote.png" alt="Télécommande RaspyTV" width="250">
+  <img src="docs/images/v1.12/raspytv-apps.png" alt="Applications et jeux" width="250">
   <img src="docs/images/v1.10/home-windows.png" alt="Pavé tactile" width="250">
 </p>
 
@@ -34,7 +34,7 @@
 | | |
 |---|---|
 | **Pavé tactile et clavier** | Pointeur, clics, glisser-déposer, défilement à deux doigts, saisie de texte et touches spéciales. |
-| **Télécommande RaspyTV** | Croix directionnelle, lecture en cours, volume, sortie audio et casques Bluetooth, alimentation du Pi. |
+| **Télécommande RaspyTV** | Croix directionnelle, lecture en cours, volume, sortie audio et casques Bluetooth, alimentation du Pi. Utilisable à une main, sans regarder : rien ne bouge, chaque commande vibre, les boutons de volume du téléphone règlent la TV. |
 | **Applications et jeux** | Lance les applications de RaspyTV et les jeux Moonlight de votre PC, avec leurs jaquettes. |
 | **Aperçu de l'écran** | L'écran distant en direct sur le téléphone. |
 | **Raccourcis Windows** | Démarrer, verrouillage, changement de fenêtre, capture, copier/coller. Sortie audio sur Linux. |
@@ -72,13 +72,16 @@ L'application s'adapte à la machine : si l'agent tourne sur un Raspberry Pi éq
 RaspyTV est une interface de TV maison pour Raspberry Pi (applications vidéo, musique, photos, jeux en streaming). Dès que l'application s'y connecte, elle affiche une vraie télécommande. Aucun réglage n'est nécessaire.
 
 <p align="center">
-  <img src="docs/images/v1.10/raspytv-remote.png" alt="Télécommande RaspyTV" width="300">
+  <img src="docs/images/v1.12/raspytv-remote.png" alt="Télécommande RaspyTV" width="300">
 </p>
 
 #### La télécommande
 
-- **Croix directionnelle et OK** : on se déplace de tuile en tuile comme avec une télécommande de TV. Maintenez une direction pour faire défiler une longue liste sans tapoter. Chaque appui vibre légèrement.
-- **Retour** et **Accueil** : les deux boutons du haut.
+La page ne défile pas et rien n'y change de place : après quelques soirées, on la pilote sans la regarder.
+
+- **Croix directionnelle et OK** : on se déplace de tuile en tuile comme avec une télécommande de TV. Maintenez une direction pour faire défiler une longue liste sans tapoter. Chaque appui vibre, OK plus franchement que les directions.
+- **Retour**, **Accueil** et **Lecture/Pause** : les trois grands boutons du bas, sous le pouce.
+- **Boutons de volume du téléphone** : ils règlent le volume de la TV tant que l'application est ouverte.
 - **Barre** : déploie la barre latérale de RaspyTV.
 - **Options (△)** : commandes du lecteur pendant une vidéo, recherche sinon.
 - **Panneau** : ouvre sur la TV le panneau rapide (lecture, son, manette), le même que l'appui long sur PS de la manette.
@@ -88,11 +91,15 @@ En haut, la pastille indique la batterie de la manette DualShock 4 connectée au
 
 #### Lecture en cours
 
-Quand une vidéo ou une musique joue, une carte apparaît en haut avec la jaquette, le titre et l'application. La barre se glisse pour avancer ou reculer ; précédent, lecture/pause et suivant agissent directement dans RaspyTV. La couleur de la carte reprend celle de l'application.
+En haut, une ligne de hauteur fixe montre la jaquette, le titre et l'application. Un toucher ouvre la barre de lecture, à glisser pour avancer ou reculer, avec Précédent, Lecture/Pause et Suivant.
+
+<p align="center">
+  <img src="docs/images/v1.12/raspytv-media.png" alt="Lecture en cours" width="300">
+</p>
 
 #### Volume
 
-La jauge centrale se **glisse** pour régler le volume d'un geste ; **− / +** le changent par crans de 5 %. Un toucher sur la jauge coupe le son. Le réglage passe par RaspyTV : l'indicateur de volume s'affiche aussi sur la TV. Le gros bouton rose met en pause ou relance ce qui joue.
+La jauge centrale se **glisse** pour régler le volume d'un geste ; **− / +** le changent par crans de 5 %, en continu si on maintient le doigt. Un **appui long** sur la jauge coupe ou rétablit le son ; un simple toucher ne fait rien. Le réglage passe par RaspyTV : l'indicateur de volume s'affiche aussi sur la TV.
 
 #### Sortie audio et casque Bluetooth
 
@@ -105,10 +112,10 @@ Le bouton de son (ici « TV ») ouvre la liste des sorties : téléviseur en HDM
 #### Applications et jeux
 
 <p align="center">
-  <img src="docs/images/v1.10/raspytv-apps.png" alt="Applications et jeux Moonlight" width="300">
+  <img src="docs/images/v1.12/raspytv-apps.png" alt="Applications et jeux Moonlight" width="300">
 </p>
 
-Plus bas, les applications de RaspyTV, à leurs couleurs ; celle qui est ouverte est entourée. Un toucher l'ouvre sur la TV. En dessous, les jeux de votre PC disponibles en streaming via **Moonlight**, avec leur jaquette.
+L'onglet **Apps** réunit les applications de RaspyTV, à leurs couleurs ; celle qui est ouverte est entourée. Un toucher l'ouvre sur la TV et ramène à la télécommande. En dessous, les jeux de votre PC disponibles en streaming via **Moonlight**, avec leur jaquette.
 
 #### Alimentation
 
@@ -125,7 +132,9 @@ Redémarrer ou éteindre le Raspberry Pi se fait **en deux temps** : on choisit,
   <img src="docs/images/v1.10/raspytv-keyboard.png" alt="Onglet Clavier" width="250">
 </p>
 
-Les onglets du bas donnent accès au **pavé tactile** (pour un site web qui ne se pilote pas à la croix) et au **clavier** (recherche, identifiants, touches spéciales).
+Les onglets du bas donnent accès au **pavé tactile** (pour un site web qui ne se pilote pas à la croix) et au **clavier** (recherche, identifiants, touches spéciales). Le champ de saisie est en bas, juste au-dessus du clavier du téléphone, qui s'ouvre tout seul ; ↵ valide et vide le champ.
+
+Sans connexion, un bandeau en donne la raison (appareil injoignable, code refusé, connexion perdue) avec un bouton **Réessayer**. L'application se reconnecte seule au retour au premier plan et quand le téléphone change de réseau.
 
 </details>
 
@@ -206,7 +215,10 @@ Décompressez l'archive Windows et lancez `Installer-service-Windows.cmd` et acc
 ## Sécurité et confidentialité
 
 - Le code d'accès est **aléatoire** et créé à la première installation. Les agents refusent l'ancien code par défaut `telecomhand`. Si vous mettez à jour un très vieil agent, remplacez-le par un code unique d'au moins 16 caractères.
-- Le trafic n'est **pas chiffré** : n'exposez jamais les ports `45870` et `45871` sur Internet. Pour piloter à distance, passez par un réseau privé comme Tailscale.
+- Le trafic n'est **pas chiffré** : n'exposez jamais les ports `45870` et `45871` sur Internet. Sur un Wi-Fi partagé (invités, colocation), quelqu'un qui écoute le réseau peut lire le code d'accès ; Tailscale chiffre tout le trafic, c'est la solution recommandée hors de chez soi.
+- L'agent n'accepte que les adresses du réseau local, de Tailscale et de la machine elle-même. La liste se règle avec `allowed_networks` dans `config.json`. Chaque code faux impose un délai croissant (jusqu'à 30 s) avant le suivant.
+- Sur le téléphone, les codes d'accès sont exclus de la sauvegarde Google et du transfert vers un nouvel appareil.
+- Sur le Raspberry Pi, `install.sh` n'autorise sans mot de passe que `systemctl reboot` et `systemctl poweroff`, pour le menu Alimentation.
 - Le code d'accès, les fichiers `config.json` et toute donnée personnelle restent hors de Git (voir `.gitignore`).
 - Les captures de ce README ont été faites sur un émulateur, avec un agent de démonstration et des données fictives (morceau, jeux, appareils).
 
@@ -231,7 +243,7 @@ Agent : `pip install -r client/requirements.txt`, puis `python client/telecomhan
 <details>
 <summary>Protocole (pour les curieux)</summary>
 
-L'application envoie des lignes JSON sur le port TCP `45870`, chacune avec le code d'accès, après un `{"type": "hello"}` qui renvoie la version du protocole (5 depuis la v1.10). Le port `45871` sert en HTTP l'aperçu d'écran et l'état de la machine.
+L'application envoie des lignes JSON sur le port TCP `45870`, chacune avec le code d'accès, après un `{"type": "hello"}` qui renvoie la version du protocole (6 depuis la v1.12). En protocole 6, l'agent répond `pong` aux `ping` quand le `hello` le demande, et accepte le code d'accès dans l'en-tête HTTP `X-TelecomHand-Token`. Le port `45871` sert en HTTP l'aperçu d'écran et l'état de la machine.
 
 | Commandes | Rôle |
 | --- | --- |

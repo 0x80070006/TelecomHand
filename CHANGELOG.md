@@ -2,6 +2,61 @@
 
 Toutes les évolutions notables de TelecomHand sont consignées dans ce fichier.
 
+## v1.12.0 — 21 décembre 2026
+
+Pensée pour piloter à une main, dans le noir, sans regarder l'écran.
+
+### Modifié
+
+- Télécommande RaspyTV sans défilement :
+  - la croix directionnelle ne bouge plus quand une lecture commence ou s'arrête ;
+  - Retour, Accueil et Lecture/Pause deviennent trois grands boutons en bas, sous le pouce ;
+  - la lecture en cours tient sur une ligne de hauteur fixe ; un toucher ouvre la barre de lecture, Précédent et Suivant.
+- Applications et jeux dans un onglet « Apps ». Lancer une application ramène à la télécommande.
+- Onglets du bas plus hauts (56 dp), de même largeur, libellés toujours visibles.
+- Retour haptique net sur toutes les commandes, plus marqué pour OK et les clics que pour les directions.
+- Volume :
+  - un toucher sur la jauge ne coupe plus le son, il faut un appui long ;
+  - − et + se répètent en maintenant le doigt.
+- La barre de lecture ne bouge qu'en glissant : un toucher ne déplace plus la lecture.
+- Clavier :
+  - champ en bas, à portée du pouce, ouvert automatiquement ;
+  - pas de correction automatique ;
+  - ↵ envoie Entrée et vide le champ ; ⌫ efface aussi dans le champ ;
+  - touches F1 à F12 repliées.
+- Moins d'éblouissement : plus de bouton blanc ni de dégradés décoratifs, des aplats sombres.
+
+### Ajouté
+
+- Les boutons de volume du téléphone règlent le volume de la TV ou du PC piloté, appui maintenu compris.
+- L'écran reste allumé tant que la télécommande est affichée.
+- Bandeau « Hors ligne » qui donne la raison (appareil injoignable, code refusé, connexion perdue), avec un bouton Réessayer.
+- Reconnexion immédiate au retour dans l'application et au changement de réseau. Plus de connexion ni de sondage en arrière-plan.
+- Protocole 6 (agent et application) :
+  - l'agent répond aux pings, ce qui fait détecter une connexion morte en quelques secondes ;
+  - le code d'accès des pages HTTP passe en en-tête, plus dans l'URL.
+  Les agents et applications plus anciens restent compatibles.
+
+### Sécurité
+
+- Application :
+  - les codes d'accès sont exclus de la sauvegarde Google et du transfert vers un nouveau téléphone ;
+  - ils n'apparaissent plus dans les journaux ;
+  - un nouvel appareil n'a plus de code par défaut.
+- Agent :
+  - n'accepte que le réseau local, Tailscale et la machine elle-même (`allowed_networks` dans `config.json`) ;
+  - délai croissant après chaque code faux ;
+  - délais d'attente sur les connexions et 32 connexions au plus ;
+  - `config.json` remis en lecture seule pour son propriétaire à chaque démarrage (Linux).
+- Raspberry Pi :
+  - `install.sh` ajoute une règle sudoers limitée à `systemctl reboot` et `poweroff` ;
+  - les dépendances Python sont installées aux versions figées de `requirements.txt`.
+
+### Corrigé
+
+- La répétition d'une direction maintenue, l'appui long du pavé tactile (saisie) et la coupure du son par appui long ne se déclenchaient pas toujours : les micro-mouvements du doigt retardaient le minuteur.
+- Un relevé d'état parti avant un changement de volume ne le fait plus revenir en arrière.
+
 ## v1.10.2 — 12 novembre 2026
 
 ### Corrigé

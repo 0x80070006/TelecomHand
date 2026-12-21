@@ -28,6 +28,16 @@ Sous Wayland, TelecomHand utilise un périphérique souris virtuel `uinput`,
 `wtype` pour le clavier et `grim` pour l’aperçu. L’installateur configure les
 droits nécessaires automatiquement.
 
+Pour le menu Alimentation de l’application, l’installateur crée
+`/etc/sudoers.d/telecomhand`, qui autorise sans mot de passe uniquement
+`systemctl reboot` et `systemctl poweroff`. Si votre compte a encore la règle
+`NOPASSWD: ALL` de Raspberry Pi OS (`/etc/sudoers.d/010_pi-nopasswd`), vous
+pouvez la retirer : TelecomHand n’en a plus besoin.
+
+L’agent n’accepte que le réseau local, Tailscale et la machine elle-même.
+Pour un autre réseau, ajoutez-le à `allowed_networks` dans `config.json`
+(par exemple `["192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8"]`).
+
 N’exposez pas les ports `45870` et `45871` sur Internet.
 
 ## Manette DualShock 4 comme télécommande
