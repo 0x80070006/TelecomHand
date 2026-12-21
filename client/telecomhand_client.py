@@ -23,7 +23,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 try:
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as MediaManager
@@ -43,6 +43,7 @@ MAX_CONNECTIONS = 32
 TV_ACTIONS = {"home", "back", "settings", "nav-peek", "panel", "play-pause", "context"}
 TV_MEDIA_OPS = {"toggle", "next", "previous", "seek"}
 RASPYTV_DATA = Path.home() / ".config" / "raspy-tv"
+AMBILIGHT_URL = "http://127.0.0.1:8791/ambilight"
 ICON_ROOTS = (Path.home() / "MediaHub", RASPYTV_DATA / "icons")
 RASTER_ICONS = {".png", ".jpg", ".jpeg", ".webp"}
 IMAGE_SIGNATURES = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG", "image/png"), (b"RIFF", "image/webp"))
@@ -477,7 +478,28 @@ class WaylandBackend:
             "outputs": [{key: output.get(key) for key in ("id", "name", "kind", "headset", "active")} for output in audio.get("outputs") or []],
             "bluetooth": [{"id": device.get("id"), "name": device.get("name")} for device in audio.get("bluetooth") or []],
             "controller": {"battery": capacity, "status": status} if capacity is not None else None,
+            "ambilight": self.ambilight_state(),
         }
+
+    def ambilight_state(self, payload: dict | None = None) -> dict | None:
+        """Lampe Ambilight (service pilot-ambilight, joignable seulement en local sur le Pi)."""
+        data = json.dumps(payload).encode() if payload is not None else None
+        request = Request(AMBILIGHT_URL, data=data, method="POST" if data else "GET",
+                          headers={"Content-Type": "application/json"})
+        try:
+            with urlopen(request, timeout=1.5 if data else 0.8) as response:
+                state = json.loads(response.read(4096) or b"{}")
+        except (OSError, ValueError):
+            return None
+        msg = str(state.get("msg") or "")
+        return {"on": bool(state.get("on")), "msg": msg[:80],
+                "error": msg.lower().startswith("erreur"), "starting": msg == "démarrage"}
+
+    def ambilight(self, op: str) -> None:
+        if op not in {"on", "off", "toggle"}:
+            raise ValueError("unknown ambilight action")
+        if self.ambilight_state({"toggle": True} if op == "toggle" else {"on": op == "on"}) is None:
+            raise OSError("Ambilight service unreachable")
 
     def tv_artwork_image(self):
         path = Path(getattr(self, "tv_artwork", "") or "")
@@ -631,6 +653,10 @@ class State:
                                            value=int(value) if value is not None else None)
                 else:
                     self.backend.system_power(str(command.get("op", "")))
+            elif kind == "ambilight":
+                if not hasattr(self.backend, "ambilight"):
+                    raise ValueError("Ambilight needs the Raspberry Pi agent")
+                self.backend.ambilight(str(command.get("op", "")))
             elif kind == "ping":
                 pass
             elif kind != "hello":

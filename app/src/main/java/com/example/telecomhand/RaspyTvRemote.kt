@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -77,6 +78,7 @@ internal data class TvMedia(
 internal data class TvOutput(val id: String, val name: String, val kind: String, val headset: Boolean, val active: Boolean)
 internal data class TvBluetooth(val id: String, val name: String)
 internal data class TvController(val battery: Int, val charging: Boolean)
+internal data class TvAmbilight(val on: Boolean, val error: Boolean, val starting: Boolean)
 internal data class TvState(
     val raspyTv: Boolean = false,
     val activeId: String? = null,
@@ -88,6 +90,7 @@ internal data class TvState(
     val outputs: List<TvOutput> = emptyList(),
     val bluetooth: List<TvBluetooth> = emptyList(),
     val controller: TvController? = null,
+    val ambilight: TvAmbilight? = null,
     val receivedAt: Long = SystemClock.uptimeMillis()
 )
 
@@ -130,13 +133,16 @@ internal fun parseTvState(root: JSONObject, base: String): TvState {
     val controller = root.optJSONObject("controller")?.takeIf { it.has("battery") }?.let {
         TvController(it.optInt("battery").coerceIn(0, 100), it.optString("status").equals("Charging", true) || it.optString("status").equals("Full", true))
     }
+    val ambilight = root.optJSONObject("ambilight")?.let {
+        TvAmbilight(it.optBoolean("on"), it.optBoolean("error"), it.optBoolean("starting"))
+    }
     return TvState(
         raspyTv = true,
         activeId = root.optString("activeId").takeIf { it.isNotBlank() && it != "null" },
         inGame = root.optBoolean("inGame"),
         volume = root.optInt("volume", 0).coerceIn(0, 100),
         muted = root.optBoolean("muted"),
-        apps = apps, media = media, outputs = outputs, bluetooth = bluetooth, controller = controller
+        apps = apps, media = media, outputs = outputs, bluetooth = bluetooth, controller = controller, ambilight = ambilight
     )
 }
 
@@ -165,6 +171,13 @@ internal fun RaspyTvHome(
     Column(Modifier.fillMaxSize()) {
         DeviceHeader(device, devices, state, "RaspyTV", onSelect, onSettings = { onNavigate(Screen.SETTINGS) }) {
             tv.controller?.let { ControllerChip(it) }
+            tv.ambilight?.let { lamp ->
+                AmbilightButton(lamp, connected) {
+                    connection.send("ambilight", "op" to "toggle")
+                    onLocalChange(tv.copy(ambilight = lamp.copy(on = !lamp.on, error = false)))
+                    onRefresh()
+                }
+            }
             IconButton(onClick = { showPower = true }, enabled = connected) {
                 Icon(Icons.Rounded.PowerSettingsNew, "Alimentation", tint = if (connected) TextSecondary else TextMuted, modifier = Modifier.size(22.dp))
             }
@@ -238,6 +251,25 @@ private fun TabBar(selected: TvTab, onSelect: (TvTab) -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AmbilightButton(lamp: TvAmbilight, connected: Boolean, onToggle: () -> Unit) {
+    val state = when {
+        lamp.error -> "erreur"
+        lamp.starting -> "démarrage"
+        lamp.on -> "allumée"
+        else -> "éteinte"
+    }
+    val tint = when {
+        !connected -> TextMuted
+        lamp.error -> Danger
+        lamp.on || lamp.starting -> Amber
+        else -> TextSecondary
+    }
+    IconButton(onClick = onToggle, enabled = connected, modifier = Modifier.semantics { contentDescription = "Lampe Ambilight : $state" }) {
+        Icon(if (lamp.on) Icons.Rounded.Lightbulb else Icons.Outlined.Lightbulb, null, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 
