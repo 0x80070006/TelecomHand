@@ -62,6 +62,7 @@ import com.example.telecomhand.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.min
@@ -192,7 +193,11 @@ internal fun RaspyTvHome(
                         }
                     }
                 }
-                TvTab.KEYBOARD -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { KeyboardScreen(connected, connection) }
+                TvTab.KEYBOARD -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                    // Le clavier à l'écran de RaspyTV capte Entrée pour « appuyer » sur sa touche en surbrillance.
+                    // Ctrl+Entrée lui échappe et arrive au champ : la recherche est bien validée.
+                    KeyboardScreen(connected, connection) { connection.send("hotkey", "keys" to JSONArray(listOf("ctrl", "enter"))) }
+                }
             }
         }
         TabBar(tab) { tab = it }

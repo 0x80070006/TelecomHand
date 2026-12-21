@@ -601,7 +601,7 @@ class State:
                 keys = command.get("keys")
                 if not isinstance(keys, list) or not keys or len(keys) > 4:
                     raise ValueError("invalid hotkey")
-                allowed = {"win", "ctrl", "alt", "shift", "escape", "delete", "l", "tab", "d", "e", "s", "c", "v", "x", "z", "a"}
+                allowed = {"win", "ctrl", "alt", "shift", "escape", "delete", "enter", "l", "tab", "d", "e", "s", "c", "v", "x", "z", "a"}
                 normalized = [str(key).lower() for key in keys]
                 if any(key not in allowed for key in normalized):
                     raise ValueError("unsupported hotkey")

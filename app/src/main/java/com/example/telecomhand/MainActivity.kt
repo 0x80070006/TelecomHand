@@ -1030,7 +1030,11 @@ private fun LinuxAudioOutputPicker(device: RemoteDevice, connection: RemoteConne
 }
 
 @Composable
-internal fun ColumnScope.KeyboardScreen(enabled: Boolean, connection: RemoteConnection) {
+internal fun ColumnScope.KeyboardScreen(
+    enabled: Boolean,
+    connection: RemoteConnection,
+    submit: () -> Unit = { connection.send("key", "value" to "enter") }
+) {
     var text by remember { mutableStateOf("") }
     var functionKeys by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
@@ -1080,7 +1084,7 @@ internal fun ColumnScope.KeyboardScreen(enabled: Boolean, connection: RemoteConn
                 imeAction = ImeAction.Send, autoCorrectEnabled = false,
                 capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Text
             ),
-            keyboardActions = KeyboardActions(onSend = { connection.send("key", "value" to "enter"); text = "" }),
+            keyboardActions = KeyboardActions(onSend = { submit(); text = "" }),
             shape = KeyShape,
             colors = fieldColors()
         )
@@ -1092,7 +1096,7 @@ internal fun ColumnScope.KeyboardScreen(enabled: Boolean, connection: RemoteConn
         }
         Spacer(Modifier.width(8.dp))
         Key("Entrée", enabled, Modifier.width(52.dp).height(56.dp), icon = Icons.AutoMirrored.Rounded.KeyboardReturn, active = true) {
-            connection.send("key", "value" to "enter")
+            submit()
             text = ""
         }
     }
