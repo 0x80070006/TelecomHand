@@ -2,6 +2,34 @@
 
 Toutes les évolutions notables de TelecomHand sont consignées dans ce fichier.
 
+## v1.13.0 — 24 décembre 2026
+
+Accompagne le nouvel accueil et le nouveau panneau de RaspyTV.
+
+### Modifié
+
+- Télécommande RaspyTV : le bouton « Barre » devient « Muet », car la barre latérale de RaspyTV n'existe plus. Le panneau la remplace.
+- Manette, quand le panneau de RaspyTV est ouvert :
+  - □ met en pause ou relance la lecture affichée dans le panneau ;
+  - △ coupe ou remet le son ;
+  - L2 et R2 changent de piste ;
+  - Share et PS ferment le panneau d'un coup, ○ revient d'une page.
+- L1 et R1 règlent le volume par pas de 5 %.
+
+### Ajouté
+
+- L'agent accepte la commande `tv` `mute`.
+
+## v1.12.1 — 21 décembre 2026
+
+### Ajouté
+
+- Lampe Ambilight pilotable depuis l'en-tête de la télécommande RaspyTV, Tailscale compris.
+
+### Corrigé
+
+- Entrée, depuis le clavier du téléphone, valide bien le champ actif de RaspyTV.
+
 ## v1.12.0 — 21 décembre 2026
 
 Pensée pour piloter à une main, dans le noir, sans regarder l'écran.

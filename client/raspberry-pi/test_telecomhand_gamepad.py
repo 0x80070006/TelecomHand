@@ -101,7 +101,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.actions["circle"].raspytv, {"action": "tv-back"})
         self.assertEqual(config.actions["cross"].confirm_key.keys, (e.KEY_ENTER,))
         self.assertTrue(config.actions["r1"].repeat)
-        self.assertEqual(config.actions["r1"].raspytv, {"action": "volume", "delta": 4})
+        self.assertEqual(config.actions["r1"].raspytv, {"action": "volume", "delta": 5})
         self.assertEqual(config.actions["r2"].raspytv, {"action": "media", "op": "next"})
 
     def test_rejects_invalid_entries(self):
@@ -576,12 +576,15 @@ class TvPanelTests(unittest.TestCase):
             press(mapper, name, False)
         mapper.handle_event(e.EV_ABS, e.ABS_HAT0Y, 1)
         mapper.handle_event(e.EV_ABS, e.ABS_HAT0Y, 0)
-        press(mapper, "triangle")
-        press(mapper, "triangle", False)
+        for name in ("square", "triangle", "share"):
+            press(mapper, name)
+            press(mapper, name, False)
         keys = [call for call in output.calls if call[0] == "key"]
         self.assertEqual(keys, [("key", e.KEY_ENTER, True), ("key", e.KEY_ENTER, False), ("key", e.KEY_ESC, True),
                                 ("key", e.KEY_ESC, False), ("key", e.KEY_DOWN, True), ("key", e.KEY_DOWN, False)])
-        self.assertEqual(dispatched, [], "△ et ○ ne déclenchent pas leurs actions habituelles")
+        self.assertEqual([action.raspytv for action in dispatched],
+                         [{"action": "media", "op": "toggle"}, {"action": "volume-mute"}, {"action": "tv-panel"}],
+                         "□ △ Share agissent sur le panneau, pas sur la page derrière")
 
     def test_volume_still_works_in_the_panel(self):
         mapper, _, dispatched, tv, _ = self.setup()
@@ -590,14 +593,15 @@ class TvPanelTests(unittest.TestCase):
         press(mapper, "r1")
         self.assertEqual(dispatched[-1].raspytv, {"action": "volume", "delta": 4})
 
-    def test_ps_closes_the_panel_with_escape(self):
+    def test_ps_closes_the_whole_panel(self):
         mapper, output, dispatched, tv, _ = self.setup()
         self.open_with_ps(mapper, tv)
         output.calls.clear()
+        dispatched.clear()
         press(mapper, "ps")
         press(mapper, "ps", False)
-        self.assertEqual(output.calls, [("key", e.KEY_ESC, True), ("key", e.KEY_ESC, False)])
-        self.assertNotIn({"action": "tv-home"}, [action.raspytv for action in dispatched])
+        self.assertEqual(output.calls, [])
+        self.assertEqual([action.raspytv for action in dispatched], [{"action": "tv-panel"}])
 
     def test_in_game_the_controller_is_taken_while_the_panel_is_open(self):
         mapper, _, _, tv, device = self.setup(in_game=True)

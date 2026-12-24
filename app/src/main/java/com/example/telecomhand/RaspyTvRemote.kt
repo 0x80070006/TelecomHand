@@ -329,8 +329,8 @@ private fun RemoteTab(
             val pad = minOf(maxHeight, maxWidth - 40.dp, 296.dp).coerceAtLeast(120.dp)
             Box(Modifier.fillMaxWidth().height(pad)) {
                 DPad(connected, Modifier.align(Alignment.Center).size(pad)) { key -> connection.send("key", "value" to key) }
-                CornerButton("Barre", Icons.Rounded.ViewSidebar, connected, Modifier.align(Alignment.TopStart)) { command("nav-peek") }
-                CornerButton("Options", Icons.Rounded.ChangeHistory, connected, Modifier.align(Alignment.TopEnd)) { command("context") }
+                CornerButton("Muet", Icons.AutoMirrored.Rounded.VolumeOff, connected, Modifier.align(Alignment.TopStart)) { command("mute"); onRefresh() }
+                CornerButton("Options", Icons.Rounded.MoreHoriz, connected, Modifier.align(Alignment.TopEnd)) { command("context") }
             }
         }
 

@@ -65,14 +65,14 @@
     "l1": {
       "raspytv": {
         "action": "volume",
-        "delta": -4
+        "delta": -5
       },
       "repeat": true
     },
     "r1": {
       "raspytv": {
         "action": "volume",
-        "delta": 4
+        "delta": 5
       },
       "repeat": true
     },

@@ -424,9 +424,19 @@ class TvPanel:
         return self.flag.exists()
 
 
-# Dans le panneau de RaspyTV, la manette pilote une interface au clavier : ✕ valide, ○ ferme.
-TV_PANEL_KEYS = {"cross": Action(keys=(e.KEY_ENTER,)), "circle": Action(keys=(e.KEY_ESC,))}
-TV_PANEL_PASSTHROUGH = {"dpad_up", "dpad_down", "dpad_left", "dpad_right", "l1", "r1"}
+# Dans le panneau de RaspyTV, chaque bouton fait ce que le panneau affiche à côté de son dessin.
+# □ et △ visent la lecture montrée par le panneau, pas la page qui se trouve derrière.
+TV_PANEL_KEYS = {
+    "cross": Action(keys=(e.KEY_ENTER,)),
+    "circle": Action(keys=(e.KEY_ESC,)),
+    "square": Action(raspytv={"action": "media", "op": "toggle"}),
+    "triangle": Action(raspytv={"action": "volume-mute"}),
+    "share": Action(raspytv={"action": "tv-panel"}),
+}
+TV_PANEL_CLOSE = TV_PANEL_KEYS["share"]
+TV_PANEL_PASSTHROUGH = {
+    "dpad_up", "dpad_down", "dpad_left", "dpad_right", "l1", "r1", "l2", "r2", "l3", "options",
+}
 TV_PANEL_CHECK_SECONDS = 0.2
 
 
@@ -564,9 +574,9 @@ class Mapper:
     def _panel_button(self, down: bool) -> None:
         self.panel_button_down = down
         if self.tv_panel_open:
-            # PS ferme le panneau de RaspyTV, comme ○.
+            # PS ferme le panneau d'un coup, même depuis une de ses pages (○ revient d'un cran).
             if down and self.enabled:
-                self._fire(TV_PANEL_KEYS["circle"])
+                self._fire(TV_PANEL_CLOSE)
             self.hold_elapsed = None
             if not down:
                 self._notify_mode()

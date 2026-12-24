@@ -40,7 +40,7 @@ DEFAULT_ALLOWED_NETWORKS = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.1
 MAX_CONNECTIONS = 32
 
 # Télécommande RaspyTV (protocole 5) : les mêmes commandes que la manette.
-TV_ACTIONS = {"home", "back", "settings", "nav-peek", "panel", "play-pause", "context"}
+TV_ACTIONS = {"home", "back", "settings", "nav-peek", "panel", "play-pause", "context", "mute"}
 TV_MEDIA_OPS = {"toggle", "next", "previous", "seek"}
 RASPYTV_DATA = Path.home() / ".config" / "raspy-tv"
 AMBILIGHT_URL = "http://127.0.0.1:8791/ambilight"

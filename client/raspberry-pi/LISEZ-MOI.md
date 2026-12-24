@@ -68,13 +68,13 @@ Raspberry Pi soit déjà allumé.
 | Croix (✕) | Valider ; clic gauche au curseur si le joystick vient de servir |
 | Rond (○) | Page précédente |
 | Carré (□) | Lecture/pause |
-| Triangle (△) | Commandes du lecteur pendant une vidéo, sinon recherche du site |
+| Triangle (△) | Résumé du film sur l’accueil, commandes du lecteur pendant une vidéo, sinon recherche du site |
 | PS, appui bref | Accueil RaspyTV ; un second appui revient à la page quittée |
-| PS, appui long (1 s) | Panneau : lecture en cours, son, sortie audio, batterie, extinction |
+| PS, appui long (1 s) | Panneau : applications, lecture en cours, son, réglages, manette |
 | Options | Paramètres ; un second appui revient à la page quittée |
-| Share | Déploie la barre latérale, pilotable à la croix directionnelle |
+| Share | Panneau, comme PS maintenu |
 | Joystick gauche / droit | Souris / Défilement |
-| L1 / R1 | Volume − / + : un cran par appui, en continu si maintenu |
+| L1 / R1 | Volume − / + : 5 % par appui, en continu si maintenu |
 | L2 / R2 | Titre précédent / suivant |
 | L3 / R3 (clic des joysticks) | Clic gauche / droit |
 
@@ -82,16 +82,28 @@ Raspberry Pi soit déjà allumé.
 chaque appui, puis de 10 secondes toutes les demi-secondes si le bouton reste
 maintenu. Haut et bas n’ont pas d’effet.
 
-**Barre latérale :** elle se replie seule après 4 secondes sans action, sauf si le
-pointeur la survole. Share ou ○ la referme aussitôt.
+**Panneau (Share ou PS maintenu) :** il se déplie par la gauche au-dessus de
+n’importe quelle page. On y trouve les applications, les jeux du PC, les modes
+Tableau et Aquarium, la lecture en cours, le volume, la sortie audio (casques
+Bluetooth jumelés compris), les réglages, l’Ambilight, l’aide et l’extinction.
+Le bas du panneau rappelle ce que fait chaque bouton :
 
-**Panneau (PS maintenu) :** à gauche, la lecture en cours (NouTube Music en
-priorité, même depuis l'accueil), avec jaquette, barre de lecture, précédent,
-lecture/pause et suivant ; puis le volume (‹ › pour régler) et la sortie audio,
-casques Bluetooth jumelés compris (« Se connecter »). À droite, la manette :
-batterie et extinction. ↑ ↓ pour naviguer, ✕ pour valider, ○ ou PS pour fermer.
-Le panneau est dessiné par RaspyTV ; sans RaspyTV, l'ancien panneau (batterie,
-extinction) s'ouvre à la place.
+| Bouton | Dans le panneau |
+|---|---|
+| Croix directionnelle, ✕ | Se déplacer, valider |
+| ○ | Revenir d’une page, puis fermer |
+| □ | Lecture/pause de la musique ou de la vidéo affichée |
+| △ | Couper ou remettre le son |
+| L1 / R1, L2 / R2 | Volume, piste précédente ou suivante |
+| Share, PS | Fermer |
+
+Sans manette connectée, RaspyTV affiche à la place des boutons à cliquer, et le
+panneau s’ouvre depuis le bord gauche de l’écran ou depuis l’application mobile.
+Le panneau est dessiné par RaspyTV ; sans RaspyTV, l’ancien panneau (batterie,
+extinction) s’ouvre à la place.
+
+**Aquarium :** ✕ nourrit la pieuvre, △ ou ↑ l’appelle, ← → la guident, ↓ la
+renvoie dans sa tanière, ○ quitte.
 
 ### Pendant un jeu
 
