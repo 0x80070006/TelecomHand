@@ -44,8 +44,8 @@
 
 | Plateforme | Fichier |
 | --- | --- |
-| Android | [TelecomHand-Android-v1.13.0.apk](https://github.com/0x80070006/TelecomHand/releases/download/v1.13.0/TelecomHand-Android-v1.13.0.apk) |
-| Raspberry Pi | [TelecomHand-RaspberryPi-v1.13.0.tar.gz](https://github.com/0x80070006/TelecomHand/releases/download/v1.13.0/TelecomHand-RaspberryPi-v1.13.0.tar.gz) |
+| Android | [TelecomHand-Android-v1.13.1.apk](https://github.com/0x80070006/TelecomHand/releases/download/v1.13.1/TelecomHand-Android-v1.13.1.apk) |
+| Raspberry Pi | [TelecomHand-RaspberryPi-v1.13.1.tar.gz](https://github.com/0x80070006/TelecomHand/releases/download/v1.13.1/TelecomHand-RaspberryPi-v1.13.1.tar.gz) |
 | Windows x64 | [TelecomHand-Windows-x64-v1.9.0.zip](https://github.com/0x80070006/TelecomHand/releases/download/v1.9.0/TelecomHand-Windows-x64-v1.9.0.zip) |
 
 [Toutes les releases](https://github.com/0x80070006/TelecomHand/releases) · [Historique des versions](CHANGELOG.md)
@@ -200,7 +200,7 @@ Vous pouvez enregistrer plusieurs appareils et passer de l'un à l'autre en touc
 Téléchargez l'archive Raspberry Pi, puis :
 
 ```bash
-tar -xzf TelecomHand-RaspberryPi-v1.13.0.tar.gz
+tar -xzf TelecomHand-RaspberryPi-v1.13.1.tar.gz
 cd client/raspberry-pi
 chmod +x install.sh
 ./install.sh
