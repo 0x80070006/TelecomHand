@@ -44,13 +44,15 @@
 
 | Plateforme | Fichier |
 | --- | --- |
-| Android | [TelecomHand-Android-v1.10.2.apk](https://github.com/0x80070006/TelecomHand/releases/download/v1.10.2/TelecomHand-Android-v1.10.2.apk) |
-| Raspberry Pi | [TelecomHand-RaspberryPi-v1.10.0.tar.gz](https://github.com/0x80070006/TelecomHand/releases/download/v1.10.0/TelecomHand-RaspberryPi-v1.10.0.tar.gz) |
+| Android | [TelecomHand-Android-v1.13.0.apk](https://github.com/0x80070006/TelecomHand/releases/download/v1.13.0/TelecomHand-Android-v1.13.0.apk) |
+| Raspberry Pi | [TelecomHand-RaspberryPi-v1.13.0.tar.gz](https://github.com/0x80070006/TelecomHand/releases/download/v1.13.0/TelecomHand-RaspberryPi-v1.13.0.tar.gz) |
 | Windows x64 | [TelecomHand-Windows-x64-v1.9.0.zip](https://github.com/0x80070006/TelecomHand/releases/download/v1.9.0/TelecomHand-Windows-x64-v1.9.0.zip) |
 
 [Toutes les releases](https://github.com/0x80070006/TelecomHand/releases) · [Historique des versions](CHANGELOG.md)
 
-L'APK est signé avec une clé de débogage : Android demande d'autoriser l'installation depuis cette source.
+Android demande d'autoriser l'installation depuis cette source. La mise à jour s'installe par-dessus la v1.11.0 ou plus récente ; avant, désinstallez d'abord l'ancienne version (sa signature était différente).
+
+L'agent Windows de la v1.9.0 reste compatible, mais il n'a pas les protections ajoutées à l'agent depuis la v1.12.0 : pour en profiter, lancez-le [depuis les sources](#construire-depuis-les-sources).
 
 ## Comment ça marche
 
@@ -82,7 +84,7 @@ La page ne défile pas et rien n'y change de place : après quelques soirées, o
 - **Croix directionnelle et OK** : on se déplace de tuile en tuile comme avec une télécommande de TV. Maintenez une direction pour faire défiler une longue liste sans tapoter. Chaque appui vibre, OK plus franchement que les directions.
 - **Retour**, **Accueil** et **Lecture/Pause** : les trois grands boutons du bas, sous le pouce.
 - **Boutons de volume du téléphone** : ils règlent le volume de la TV tant que l'application est ouverte.
-- **Barre** : déploie la barre latérale de RaspyTV.
+- **Muet** : coupe ou remet le son (sur les captures, prises avec la v1.12, ce bouton s'appelle encore « Barre »).
 - **Options (△)** : commandes du lecteur pendant une vidéo, recherche sinon.
 - **Panneau** : ouvre sur la TV le panneau rapide (lecture, son, manette), le même que l'appui long sur PS de la manette.
 - **Réglages** : ouvre les paramètres de RaspyTV.
@@ -198,7 +200,7 @@ Vous pouvez enregistrer plusieurs appareils et passer de l'un à l'autre en touc
 Téléchargez l'archive Raspberry Pi, puis :
 
 ```bash
-tar -xzf TelecomHand-RaspberryPi-v1.10.0.tar.gz
+tar -xzf TelecomHand-RaspberryPi-v1.13.0.tar.gz
 cd client/raspberry-pi
 chmod +x install.sh
 ./install.sh
