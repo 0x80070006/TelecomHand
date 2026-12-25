@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Télécommande TelecomHand (charte Handle), centrée dans la zone sûre de 66 dp. -->
+<!-- Même dessin en silhouette, pour les icônes à thème d'Android 13+. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.6" android:scaleY="0.6" android:translateX="15.6" android:translateY="15.6">
-        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M58,22 h12 a14,14 0 0 1 14,14 v56 a14,14 0 0 1 -14,14 h-12 a14,14 0 0 1 -14,-14 v-56 a14,14 0 0 1 14,-14 Z M53,50 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M51.5,78 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z M67.5,78 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z M51.5,92 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z M67.5,92 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z"/>
+    <group android:translateX="8.6" android:translateY="13.2" android:scaleX="0.85" android:scaleY="0.85">
+        <group android:rotation="8" android:pivotX="54" android:pivotY="50">
+            <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M47,9H61a8.500,8.500 0 0 1 8.5,8.5V41H38.5V17.5a8.500,8.500 0 0 1 8.5,-8.5ZM46.800,22.500a7.2,7.2 0 1,0 14.4,0a7.2,7.2 0 1,0 -14.4,0zM45.2,35.500a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0zM51.8,35.500a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0zM58.4,35.500a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0z" />
+        </group>
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M76,51H64" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M76,61H63.5" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M76,71H62.5" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M41,83C31,78 27.5,70 30,61C31.500,55.5 38,51 44.200,44a5.2,5.2 0 0 1 8,6.600C48.5,56 46,60 45.5,65C45,72 47,77 49,83Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M58.5,40.3L57.4,58L56,72V83H51.6C49.800,77 47.800,72 48.100,65.200C48.600,60.5 51,57 54.4,51.800C55.6,49.5 55.4,46 54.4,40.3Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M39,89H71" />
     </group>
 </vector>

@@ -2,6 +2,12 @@
 
 Toutes les évolutions notables de TelecomHand sont consignées dans ce fichier.
 
+## v1.13.1 — 25 décembre 2026
+
+### Modifié
+
+- Nouvelle icône : une main qui tient une télécommande. Elle remplace aussi celle du client Windows, et suit la teinte choisie dans les réglages. Les icônes à thème d'Android 13 et plus sont prises en charge pour toutes les teintes.
+
 ## v1.13.0 — 24 décembre 2026
 
 Accompagne le nouvel accueil et le nouveau panneau de RaspyTV.
